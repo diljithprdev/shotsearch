@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_database.dart';
+import '../debug_log.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/progress_bar.dart';
@@ -47,6 +48,7 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _setQuery(String value) {
+    DebugLog.info('ui', 'suggestion tapped: "$value"');
     _controller.value = TextEditingValue(
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
@@ -72,11 +74,13 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _setSort(SortMode mode) {
     if (_sort == mode) return;
+    DebugLog.info('ui', 'sort changed to ${mode.name}');
     setState(() => _sort = mode);
     if (_query.trim().isNotEmpty) _runSearch();
   }
 
   void _openSettings() {
+    DebugLog.info('ui', 'open settings');
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
     );

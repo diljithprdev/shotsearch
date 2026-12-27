@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_database.dart';
+import '../debug_log.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../util/format.dart';
@@ -18,6 +19,7 @@ class ImageDetailScreen extends StatelessWidget {
   final String query;
 
   Future<void> _copyText(BuildContext context) async {
+    DebugLog.info('ui', 'copy text ${item.assetId} chars=${item.text.length}');
     await Clipboard.setData(ClipboardData(text: item.text));
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

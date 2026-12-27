@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 
 import '../data/app_database.dart';
+import '../debug_log.dart';
 import '../services/media_source.dart';
 import '../services/ocr_service.dart';
 import '../util/format.dart';
@@ -51,10 +52,15 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> init() async {
-    permissionGranted = await media.hasPermission();
-    await _loadState();
-    _notify();
-    if (permissionGranted) unawaited(startScan());
+    try {
+      permissionGranted = await media.hasPermission();
+      DebugLog.info('app', 'init: permissionGranted=$permissionGranted');
+      await _loadState();
+      _notify();
+      if (permissionGranted) unawaited(startScan());
+    } catch (e, s) {
+      DebugLog.error('app', 'init failed', e, s);
+    }
   }
 
   Future<void> _loadState() async {
@@ -64,16 +70,27 @@ class AppState extends ChangeNotifier {
     totalCount = counts.done + counts.failed;
     final stored = await db.getMeta('lastScanAt');
     if (stored != null) lastScanAt = DateTime.tryParse(stored);
+    DebugLog.info(
+      'db',
+      'state loaded: indexed=$indexedCount failed=$failedCount lastScan=$stored',
+    );
   }
 
   Future<bool> grantPermission() async {
-    final granted = await media.requestPermission();
-    if (granted) {
-      permissionGranted = true;
-      _notify();
-      unawaited(startScan());
+    DebugLog.info('perm', 'requestPermission called');
+    try {
+      final granted = await media.requestPermission();
+      DebugLog.info('perm', 'requestPermission result: granted=$granted');
+      if (granted) {
+        permissionGranted = true;
+        _notify();
+        unawaited(startScan());
+      }
+      return granted;
+    } catch (e, s) {
+      DebugLog.error('perm', 'requestPermission failed', e, s);
+      return false;
     }
-    return granted;
   }
 
   Future<void> waitForIdle() async {
@@ -83,10 +100,18 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> startScan({bool forceReindex = false}) async {
-    if (_scanning || _disposed) return;
+    if (_scanning || _disposed) {
+      DebugLog.info('scan', 'startScan skipped (scanning=$_scanning disposed=$_disposed)');
+      return;
+    }
     _scanning = true;
     indexing = true;
     _notify();
+    final scanWatch = Stopwatch()..start();
+    DebugLog.info(
+      'scan',
+      'start: forceReindex=$forceReindex includeOtherAlbums=$includeOtherAlbums',
+    );
     try {
       if (forceReindex) await db.clearAll();
       final items = await media.listImages(
@@ -109,10 +134,17 @@ class AppState extends ChangeNotifier {
         final e = existing[m.assetId];
         return e == null || e.modifiedAt != m.modifiedAt.millisecondsSinceEpoch;
       }).toList();
+      DebugLog.info(
+        'scan',
+        'gallery=${items.length} existing=${existing.length} removed=${removed.length} '
+        'pending=${pending.length} indexed=$indexedCount failed=$failedCount',
+      );
 
+      var done = 0;
       for (final item in pending) {
         if (_disposed) break;
         final prev = existing[item.assetId];
+        final itemWatch = Stopwatch()..start();
         try {
           final path = await media.filePath(item.assetId);
           if (path == null) throw StateError('No file for ${item.assetId}');
@@ -132,25 +164,46 @@ class AppState extends ChangeNotifier {
             failedCount = (failedCount - 1).clamp(0, totalCount);
             indexedCount++;
           }
-        } catch (_) {
-          await db.saveFailed(
-            assetId: item.assetId,
-            takenAt: item.takenAt.millisecondsSinceEpoch,
-            modifiedAt: item.modifiedAt.millisecondsSinceEpoch,
+          done++;
+          DebugLog.info(
+            'ocr',
+            'ok ${item.assetId} chars=${text.length} ms=${itemWatch.elapsedMilliseconds}',
           );
+        } catch (e, s) {
+          try {
+            await db.saveFailed(
+              assetId: item.assetId,
+              takenAt: item.takenAt.millisecondsSinceEpoch,
+              modifiedAt: item.modifiedAt.millisecondsSinceEpoch,
+            );
+          } catch (dbError, dbStack) {
+            DebugLog.error('db', 'saveFailed ${item.assetId} failed', dbError, dbStack);
+          }
           if (prev == null) {
             failedCount++;
           } else if (prev.status == 'done') {
             indexedCount = (indexedCount - 1).clamp(0, totalCount);
             failedCount++;
           }
+          DebugLog.error(
+            'ocr',
+            'failed ${item.assetId} ms=${itemWatch.elapsedMilliseconds}',
+            e,
+            s,
+          );
         }
         _notify();
       }
 
       lastScanAt = DateTime.now();
       await db.setMeta('lastScanAt', lastScanAt!.toIso8601String());
-    } catch (_) {
+      DebugLog.info(
+        'scan',
+        'done processed=$done/${pending.length} indexed=$indexedCount '
+        'failed=$failedCount ms=${scanWatch.elapsedMilliseconds}',
+      );
+    } catch (e, s) {
+      DebugLog.error('scan', 'scan aborted', e, s);
     } finally {
       _scanning = false;
       indexing = false;
@@ -164,30 +217,63 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> restartIndexing() async {
+    DebugLog.info('scan', 'restartIndexing requested');
     if (_scanning) return;
     await startScan(forceReindex: true);
   }
 
   Future<void> setIncludeOtherAlbums(bool value) async {
+    DebugLog.info('settings', 'includeOtherAlbums=$value');
     if (includeOtherAlbums == value) return;
     includeOtherAlbums = value;
     _notify();
     if (!_scanning) unawaited(startScan());
   }
 
-  Future<List<SearchHit>> search(String query, {bool newestFirst = false}) =>
-      db.search(query, newestFirst: newestFirst);
+  Future<List<SearchHit>> search(String query, {bool newestFirst = false}) async {
+    final watch = Stopwatch()..start();
+    try {
+      final hits = await db.search(query, newestFirst: newestFirst);
+      DebugLog.info(
+        'search',
+        'query="$query" newest=$newestFirst hits=${hits.length} ms=${watch.elapsedMilliseconds}',
+      );
+      return hits;
+    } catch (e, s) {
+      DebugLog.error('search', 'query="$query" failed', e, s);
+      return const [];
+    }
+  }
 
   Future<Uint8List?> thumbnail(String assetId) => _thumbFutures.putIfAbsent(
     assetId,
-    () => media.thumbnail(assetId, 120, 160),
+    () async {
+      try {
+        return await media.thumbnail(assetId, 120, 160);
+      } catch (e, s) {
+        DebugLog.error('thumb', 'thumbnail failed for $assetId', e, s);
+        return null;
+      }
+    },
   );
 
   Future<String?> filePath(String assetId) =>
-      _pathFutures.putIfAbsent(assetId, () => media.filePath(assetId));
+      _pathFutures.putIfAbsent(assetId, () async {
+        try {
+          final path = await media.filePath(assetId);
+          if (path == null) {
+            DebugLog.info('media', 'filePath not found for $assetId');
+          }
+          return path;
+        } catch (e, s) {
+          DebugLog.error('media', 'filePath failed for $assetId', e, s);
+          return null;
+        }
+      });
 
   @override
   void dispose() {
+    DebugLog.info('app', 'dispose');
     _disposed = true;
     unawaited(ocr.close());
     unawaited(db.close());

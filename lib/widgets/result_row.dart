@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_database.dart';
+import '../debug_log.dart';
 import '../screens/image_detail_screen.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
@@ -26,11 +27,14 @@ class ResultRow extends StatelessWidget {
     final p = AppPalette.of(context);
     final state = AppScope.of(context);
     return InkWell(
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ImageDetailScreen(item: item, query: query),
-        ),
-      ),
+      onTap: () {
+        DebugLog.info('ui', 'open detail ${item.assetId}');
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ImageDetailScreen(item: item, query: query),
+          ),
+        );
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(

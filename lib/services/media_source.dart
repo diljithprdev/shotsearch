@@ -2,6 +2,8 @@ import 'dart:typed_data';
 
 import 'package:photo_manager/photo_manager.dart';
 
+import '../debug_log.dart';
+
 class MediaItem {
   const MediaItem({
     required this.assetId,
@@ -74,6 +76,11 @@ class PhotoManagerMediaSource implements MediaSource {
       }
     }
 
+    DebugLog.info(
+      'media',
+      'albums: ${paths.map((path) => path.name).toList()}',
+    );
+
     final items = <MediaItem>[];
     final seen = <String>{};
     for (final path in paths) {
@@ -98,6 +105,10 @@ class PhotoManagerMediaSource implements MediaSource {
         page++;
       }
     }
+    DebugLog.info(
+      'media',
+      'listImages includeAllAlbums=$includeAllAlbums -> ${items.length} items',
+    );
     return items;
   }
 

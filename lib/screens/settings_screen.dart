@@ -1,5 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:io';
 
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../app_info.dart';
+import '../debug_log.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/back_header.dart';
@@ -7,6 +12,34 @@ import 'index_status_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  Future<void> _shareDebugLog(BuildContext context) async {
+    final path = DebugLog.filePath;
+    DebugLog.info('ui', 'share debug log tapped path=$path');
+    final messenger = ScaffoldMessenger.of(context);
+    if (path == null || !File(path).existsSync()) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Debug log is not ready yet')),
+      );
+      return;
+    }
+    await DebugLog.flush();
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(path, mimeType: 'text/plain')],
+          subject: 'Shotsearch debug log',
+          text: 'Shotsearch $kAppVersion debug log',
+        ),
+      );
+      DebugLog.info('ui', 'debug log share sheet opened');
+    } catch (e, s) {
+      DebugLog.error('ui', 'share debug log failed', e, s);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not share the debug log')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +108,10 @@ class SettingsScreen extends StatelessWidget {
                             subtitle: 'Search photos beyond screenshots',
                             trailing: Switch(
                               value: state.includeOtherAlbums,
-                              onChanged: state.setIncludeOtherAlbums,
+                              onChanged: (value) {
+                                DebugLog.info('ui', 'include other albums -> $value');
+                                state.setIncludeOtherAlbums(value);
+                              },
                             ),
                           ),
                           Divider(height: 1, thickness: 1, color: p.border),
@@ -87,17 +123,21 @@ class SettingsScreen extends StatelessWidget {
                               '›',
                               style: TextStyle(fontSize: 20, color: p.muted),
                             ),
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const IndexStatusScreen(),
-                              ),
-                            ),
+                            onTap: () {
+                              DebugLog.info('ui', 'open index status');
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const IndexStatusScreen(),
+                                ),
+                              );
+                            },
                           ),
                           Divider(height: 1, thickness: 1, color: p.border),
                           _SettingsRow(
                             title: 'Re-index everything',
                             subtitle: 'Reads all images again',
                             onTap: () {
+                              DebugLog.info('ui', 're-index everything tapped');
                               state.restartIndexing();
                               Navigator.of(context).popUntil(
                                 (route) => route.isFirst,
@@ -105,9 +145,19 @@ class SettingsScreen extends StatelessWidget {
                             },
                           ),
                           Divider(height: 1, thickness: 1, color: p.border),
+                          _SettingsRow(
+                            title: 'Share debug log',
+                            subtitle: DebugLog.filePath ?? 'Log not ready yet',
+                            trailing: Text(
+                              '›',
+                              style: TextStyle(fontSize: 20, color: p.muted),
+                            ),
+                            onTap: () => _shareDebugLog(context),
+                          ),
+                          Divider(height: 1, thickness: 1, color: p.border),
                           const _SettingsRow(
                             title: 'Version',
-                            subtitle: '1.0.0 (1)',
+                            subtitle: kAppVersion,
                           ),
                         ],
                       ),
@@ -162,6 +212,8 @@ class _SettingsRow extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 13, color: p.muted),
                     ),
                   ],

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../debug_log.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
@@ -15,6 +16,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _denied = false;
 
   Future<void> _askPermission() async {
+    DebugLog.info('ui', 'welcome: allow photos tapped');
     final state = AppScope.of(context);
     final allowed = await showDialog<bool>(
       context: context,
@@ -62,9 +64,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         );
       },
     );
+    DebugLog.info('ui', 'welcome: explainer dialog result=$allowed');
     if (!mounted) return;
     if (allowed == true) {
       final granted = await state.grantPermission();
+      DebugLog.info('ui', 'welcome: permission granted=$granted');
       if (!mounted) return;
       if (!granted) setState(() => _denied = true);
     } else if (allowed == false) {

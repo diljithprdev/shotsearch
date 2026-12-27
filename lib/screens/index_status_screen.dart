@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../debug_log.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/back_header.dart';
@@ -89,7 +90,12 @@ class IndexStatusScreen extends StatelessWidget {
               const Spacer(),
               PrimaryButton(
                 label: state.indexing ? 'Indexing…' : 'Scan again',
-                onPressed: state.indexing ? null : () => state.startScan(),
+                onPressed: state.indexing
+                    ? null
+                    : () {
+                        DebugLog.info('ui', 'scan again tapped');
+                        state.startScan();
+                      },
               ),
             ],
           ),
