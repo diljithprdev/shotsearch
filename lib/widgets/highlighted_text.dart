@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/mock_data.dart';
+import '../data/search_query.dart';
 import '../theme/app_theme.dart';
 
-/// Text with every query token highlighted in the design's yellow.
 class HighlightedText extends StatelessWidget {
   const HighlightedText(
     this.text, {
@@ -20,7 +19,7 @@ class HighlightedText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = queryTokens(query);
+    final tokens = parseQueryTokens(query);
     final spans = <TextSpan>[];
     if (tokens.isEmpty) {
       spans.add(TextSpan(text: text));

@@ -1,18 +1,20 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'dart:io';
 
-import '../data/mock_data.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/app_database.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../util/format.dart';
 import '../widgets/back_header.dart';
 import '../widgets/highlighted_text.dart';
 import '../widgets/primary_button.dart';
-import '../widgets/receipt_paper.dart';
 
-/// Full screenshot artwork, extracted text and "Copy text".
 class ImageDetailScreen extends StatelessWidget {
   const ImageDetailScreen({super.key, required this.item, required this.query});
 
-  final MockScreenshot item;
+  final SearchHit item;
   final String query;
 
   Future<void> _copyText(BuildContext context) async {
@@ -26,6 +28,8 @@ class ImageDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final state = AppScope.of(context);
+    final text = item.text.trim();
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -33,7 +37,7 @@ class ImageDetailScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              BackHeader(formatDate(item.date)),
+              BackHeader(formatDate(item.takenAt)),
               const SizedBox(height: 16),
               Container(
                 height: 330,
@@ -41,10 +45,35 @@ class ImageDetailScreen extends StatelessWidget {
                   color: kPaperInk,
                   borderRadius: BorderRadius.circular(18),
                 ),
-                alignment: Alignment.center,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: ReceiptPaper(item: item, query: query),
+                clipBehavior: Clip.antiAlias,
+                child: FutureBuilder<String?>(
+                  future: state.filePath(item.assetId),
+                  builder: (context, snapshot) {
+                    final path = snapshot.data;
+                    if (path == null) {
+                      return Center(
+                        child: Icon(
+                          Icons.image_outlined,
+                          size: 48,
+                          color: p.muted,
+                        ),
+                      );
+                    }
+                    return InteractiveViewer(
+                      maxScale: 5,
+                      child: Center(
+                        child: Image.file(
+                          File(path),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, _, _) => Icon(
+                            Icons.broken_image_outlined,
+                            size: 48,
+                            color: p.muted,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 16),
@@ -70,15 +99,20 @@ class ImageDetailScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: SingleChildScrollView(
-                    child: HighlightedText(
-                      item.text,
-                      query: query,
-                      style: TextStyle(
-                        fontSize: 14,
-                        height: 1.7,
-                        color: p.ink,
-                      ),
-                    ),
+                    child: text.isEmpty
+                        ? Text(
+                            'No text was found in this image.',
+                            style: TextStyle(fontSize: 14, color: p.muted),
+                          )
+                        : HighlightedText(
+                            text,
+                            query: query,
+                            style: TextStyle(
+                              fontSize: 14,
+                              height: 1.7,
+                              color: p.ink,
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -86,7 +120,7 @@ class ImageDetailScreen extends StatelessWidget {
               PrimaryButton(
                 label: 'Copy text',
                 icon: Icons.copy_rounded,
-                onPressed: () => _copyText(context),
+                onPressed: text.isEmpty ? null : () => _copyText(context),
               ),
             ],
           ),

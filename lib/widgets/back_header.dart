@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Header for sub-pages: back chevron + 20px title.
 class BackHeader extends StatelessWidget {
   const BackHeader(this.title, {super.key});
 

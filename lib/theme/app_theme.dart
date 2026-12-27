@@ -1,14 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Fixed colours that belong to the white receipt paper artwork (same in
-/// light and dark themes) and the yellow search highlight.
 const Color kHighlight = Color(0xFFFFE24A);
 const Color kPaperInk = Color(0xFF10201B);
 const Color kPaperMuted = Color(0xFF51615B);
 const Color kPaperBorder = Color(0xFFDCE4E0);
 const Color kPaperLine = Color(0xFFC5CFCB);
 
-/// Colour tokens from the reference design boards (docs/DESIGN.md).
 class AppPalette {
   const AppPalette({
     required this.bg,

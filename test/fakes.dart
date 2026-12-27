@@ -1,0 +1,53 @@
+import 'dart:typed_data';
+
+import 'package:shotsearch/services/media_source.dart';
+import 'package:shotsearch/services/ocr_service.dart';
+
+class FakeMediaSource implements MediaSource {
+  FakeMediaSource({this.permission = false, List<MediaItem>? items})
+    : items = items ?? [];
+
+  bool permission;
+  List<MediaItem> items;
+  final Set<String> missingFiles = {};
+  int permissionRequests = 0;
+
+  @override
+  Future<bool> hasPermission() async => permission;
+
+  @override
+  Future<bool> requestPermission() async {
+    permissionRequests++;
+    return permission;
+  }
+
+  @override
+  Future<List<MediaItem>> listImages({required bool includeAllAlbums}) async =>
+      List.of(items);
+
+  @override
+  Future<String?> filePath(String assetId) async =>
+      missingFiles.contains(assetId) ? null : '/fake/$assetId.jpg';
+
+  @override
+  Future<Uint8List?> thumbnail(String assetId, int width, int height) async =>
+      null;
+}
+
+class FakeOcrService implements OcrService {
+  FakeOcrService(this.texts);
+
+  final Map<String, String> texts;
+  final Set<String> failPaths = {};
+  final List<String> calls = [];
+
+  @override
+  Future<String> recognizeFile(String path) async {
+    calls.add(path);
+    if (failPaths.contains(path)) throw StateError('OCR failed');
+    return texts[path] ?? '';
+  }
+
+  @override
+  Future<void> close() async {}
+}

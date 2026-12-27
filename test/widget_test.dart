@@ -1,15 +1,25 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shotsearch/data/app_database.dart';
 import 'package:shotsearch/main.dart';
 import 'package:shotsearch/screens/search_screen.dart';
 import 'package:shotsearch/state/app_state.dart';
 import 'package:shotsearch/theme/app_theme.dart';
 
+import 'fakes.dart';
+
 void main() {
   testWidgets('Welcome screen explains privacy and asks for photo access', (
     tester,
   ) async {
-    await tester.pumpWidget(const ShotsearchApp());
+    final state = AppState(
+      db: AppDatabase.memory(),
+      media: FakeMediaSource(),
+      ocr: FakeOcrService({}),
+    );
+    addTearDown(state.dispose);
+    await tester.pumpWidget(ShotsearchApp(state: state));
+
     expect(find.text('Find any screenshot by what it says'), findsOneWidget);
     expect(find.textContaining('never leave this phone'), findsOneWidget);
 
@@ -24,8 +34,31 @@ void main() {
   testWidgets('Search screen shows ready, results and no-results states', (
     tester,
   ) async {
-    final state = AppState(permissionGranted: true)..indexedCount = 207;
+    final db = AppDatabase.memory();
+    await db.saveIndexed(
+      assetId: 'a1',
+      title: 'Electricity bill, KSEB',
+      text: 'KSEB Electricity bill Total payable ₹1,248',
+      takenAt: DateTime(2026, 12, 12).millisecondsSinceEpoch,
+      modifiedAt: 1,
+    );
+    await db.saveIndexed(
+      assetId: 'a2',
+      title: 'More Supermarket',
+      text: 'More Supermarket Rice Total ₹862.50 paid by UPI',
+      takenAt: DateTime(2026, 12, 8).millisecondsSinceEpoch,
+      modifiedAt: 1,
+    );
+    final state = AppState(
+      db: db,
+      media: FakeMediaSource(),
+      ocr: FakeOcrService({}),
+    )
+      ..permissionGranted = true
+      ..indexedCount = 2
+      ..totalCount = 2;
     addTearDown(state.dispose);
+
     await tester.pumpWidget(
       AppScope(
         notifier: state,
@@ -35,19 +68,17 @@ void main() {
         ),
       ),
     );
-
-    // Ready state (nothing typed yet, indexing finished).
     expect(find.textContaining('screenshots are ready'), findsOneWidget);
 
-    // Results state.
     await tester.enterText(find.byType(TextField), 'total');
-    await tester.pump();
-    expect(find.text('5 matches'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(find.text('2 matches'), findsOneWidget);
     expect(find.text('Electricity bill, KSEB'), findsOneWidget);
 
-    // No-results state.
     await tester.enterText(find.byType(TextField), 'passport');
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
     expect(find.text('No matches for “passport”'), findsOneWidget);
     expect(find.text('Open settings'), findsOneWidget);
   });

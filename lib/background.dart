@@ -1,0 +1,53 @@
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:flutter/widgets.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:workmanager/workmanager.dart';
+
+import 'data/app_database.dart';
+import 'services/media_source.dart';
+import 'services/ocr_service.dart';
+import 'state/app_state.dart';
+
+const String backgroundScanTask = 'shotsearchBackgroundScan';
+const String _periodicTaskName = 'shotsearchPeriodicIndex';
+
+// Best-effort: the OS decides when, and whether, this runs.
+@pragma('vm:entry-point')
+void backgroundCallbackDispatcher() {
+  Workmanager().executeTask((task, inputData) async {
+    try {
+      WidgetsFlutterBinding.ensureInitialized();
+      DartPluginRegistrant.ensureInitialized();
+      final dir = await getApplicationDocumentsDirectory();
+      final state = AppState(
+        db: AppDatabase.open(p.join(dir.path, 'shotsearch.db')),
+        media: PhotoManagerMediaSource(),
+        ocr: MlKitOcrService(),
+      );
+      await state.init();
+      await state.waitForIdle();
+      state.dispose();
+      return true;
+    } catch (_) {
+      return true;
+    }
+  });
+}
+
+Future<void> initBackgroundIndexing() async {
+  if (!Platform.isAndroid) return;
+  try {
+    await Workmanager().initialize(backgroundCallbackDispatcher);
+    await Workmanager().registerPeriodicTask(
+      _periodicTaskName,
+      backgroundScanTask,
+      frequency: const Duration(hours: 6),
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      constraints: Constraints(requiresBatteryNotLow: true),
+    );
+  } catch (_) {
+  }
+}

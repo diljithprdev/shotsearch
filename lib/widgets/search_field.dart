@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// 54px rounded search box; border turns primary once there is text.
 class SearchField extends StatelessWidget {
   const SearchField({
     super.key,

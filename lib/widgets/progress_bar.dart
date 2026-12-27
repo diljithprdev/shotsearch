@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// 6px rounded progress bar using the design's border/primary colours.
 class ProgressBar extends StatelessWidget {
   const ProgressBar({super.key, required this.value});
 

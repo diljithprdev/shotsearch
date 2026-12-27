@@ -6,7 +6,6 @@ import '../widgets/back_header.dart';
 import '../widgets/primary_button.dart';
 import '../widgets/progress_bar.dart';
 
-/// Big searchable count, Indexed/Pending/Failed card, last scan, Scan again.
 class IndexStatusScreen extends StatelessWidget {
   const IndexStatusScreen({super.key});
 
@@ -90,7 +89,7 @@ class IndexStatusScreen extends StatelessWidget {
               const Spacer(),
               PrimaryButton(
                 label: state.indexing ? 'Indexing…' : 'Scan again',
-                onPressed: state.indexing ? null : state.restartIndexing,
+                onPressed: state.indexing ? null : () => state.startScan(),
               ),
             ],
           ),

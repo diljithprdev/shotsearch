@@ -1,32 +1,40 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
 
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'background.dart';
+import 'data/app_database.dart';
 import 'screens/search_screen.dart';
 import 'screens/welcome_screen.dart';
+import 'services/media_source.dart';
+import 'services/ocr_service.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
-void main() => runApp(const ShotsearchApp());
-
-class ShotsearchApp extends StatefulWidget {
-  const ShotsearchApp({super.key});
-
-  @override
-  State<ShotsearchApp> createState() => _ShotsearchAppState();
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final dir = await getApplicationDocumentsDirectory();
+  final state = AppState(
+    db: AppDatabase.open(p.join(dir.path, 'shotsearch.db')),
+    media: PhotoManagerMediaSource(),
+    ocr: MlKitOcrService(),
+  );
+  await state.init();
+  unawaited(initBackgroundIndexing());
+  runApp(ShotsearchApp(state: state));
 }
 
-class _ShotsearchAppState extends State<ShotsearchApp> {
-  late final AppState _state = AppState();
+class ShotsearchApp extends StatelessWidget {
+  const ShotsearchApp({super.key, required this.state});
 
-  @override
-  void dispose() {
-    _state.dispose();
-    super.dispose();
-  }
+  final AppState state;
 
   @override
   Widget build(BuildContext context) {
     return AppScope(
-      notifier: _state,
+      notifier: state,
       child: MaterialApp(
         title: 'Shotsearch',
         debugShowCheckedModeBanner: false,
@@ -39,7 +47,6 @@ class _ShotsearchAppState extends State<ShotsearchApp> {
   }
 }
 
-/// Permission is the only gate: no permission -> Welcome, otherwise Search.
 class _RootGate extends StatelessWidget {
   const _RootGate();
 

@@ -5,7 +5,6 @@ import '../theme/app_theme.dart';
 import '../widgets/back_header.dart';
 import 'index_status_screen.dart';
 
-/// Privacy statement, include-other-albums toggle, index status, re-index.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
@@ -76,7 +75,7 @@ class SettingsScreen extends StatelessWidget {
                             subtitle: 'Search photos beyond screenshots',
                             trailing: Switch(
                               value: state.includeOtherAlbums,
-                              onChanged: state.toggleOtherAlbums,
+                              onChanged: state.setIncludeOtherAlbums,
                             ),
                           ),
                           Divider(height: 1, thickness: 1, color: p.border),

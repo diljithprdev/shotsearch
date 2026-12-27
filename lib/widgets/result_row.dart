@@ -1,11 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
-import '../data/mock_data.dart';
+import '../data/app_database.dart';
 import '../screens/image_detail_screen.dart';
+import '../state/app_state.dart';
 import '../theme/app_theme.dart';
-import 'highlighted_text.dart';
+import '../util/format.dart';
+import 'marked_text.dart';
 
-/// One search result: thumbnail placeholder, title, highlighted snippet, date.
 class ResultRow extends StatelessWidget {
   const ResultRow({
     super.key,
@@ -14,13 +17,14 @@ class ResultRow extends StatelessWidget {
     required this.highlightLine,
   });
 
-  final MockScreenshot item;
+  final SearchHit item;
   final String query;
   final int highlightLine;
 
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
+    final state = AppScope.of(context);
     return InkWell(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -35,7 +39,11 @@ class ResultRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Thumbnail(highlightLine: highlightLine),
+            _Thumbnail(
+              assetId: item.assetId,
+              state: state,
+              highlightLine: highlightLine,
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -43,6 +51,8 @@ class ResultRow extends StatelessWidget {
                 children: [
                   Text(
                     item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -50,18 +60,14 @@ class ResultRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  HighlightedText(
-                    buildSnippet(item.text, query),
-                    query: query,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.45,
-                      color: p.ink,
-                    ),
+                  MarkedText(
+                    item.snippet,
+                    style: TextStyle(fontSize: 14, height: 1.45, color: p.ink),
+                    maxLines: 2,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    formatDate(item.date),
+                    formatDate(item.takenAt),
                     style: TextStyle(fontSize: 12, color: p.muted),
                   ),
                 ],
@@ -75,7 +81,52 @@ class ResultRow extends StatelessWidget {
 }
 
 class _Thumbnail extends StatelessWidget {
-  const _Thumbnail({required this.highlightLine});
+  const _Thumbnail({
+    required this.assetId,
+    required this.state,
+    required this.highlightLine,
+  });
+
+  final String assetId;
+  final AppState state;
+  final int highlightLine;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 60,
+        height: 80,
+        decoration: BoxDecoration(
+          color: p.surface,
+          border: Border.all(color: p.border),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: FutureBuilder<Uint8List?>(
+          future: state.thumbnail(assetId),
+          builder: (context, snapshot) {
+            final data = snapshot.data;
+            if (data != null) {
+              return Image.memory(
+                data,
+                width: 60,
+                height: 80,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              );
+            }
+            return _Placeholder(highlightLine: highlightLine);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Placeholder extends StatelessWidget {
+  const _Placeholder({required this.highlightLine});
 
   final int highlightLine;
 
@@ -84,15 +135,8 @@ class _Thumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = AppPalette.of(context);
-    return Container(
-      width: 60,
-      height: 80,
+    return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-      decoration: BoxDecoration(
-        color: p.surface,
-        border: Border.all(color: p.border),
-        borderRadius: BorderRadius.circular(8),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

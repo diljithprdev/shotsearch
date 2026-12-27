@@ -4,8 +4,6 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/primary_button.dart';
 
-/// Shown until photo permission is granted. Tapping "Allow photos" shows a
-/// mock OS permission dialog; allowing grants access and opens Search.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -66,7 +64,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
     if (!mounted) return;
     if (allowed == true) {
-      state.grantPermission();
+      final granted = await state.grantPermission();
+      if (!mounted) return;
+      if (!granted) setState(() => _denied = true);
     } else if (allowed == false) {
       setState(() => _denied = true);
     }
@@ -82,18 +82,20 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 20),
-              Center(
-                child: Image.asset(
-                  Theme.of(context).brightness == Brightness.dark
-                      ? 'assets/brand/logo_mark_dark.png'
-                      : 'assets/brand/logo_mark_light.png',
-                  width: 300,
-                  fit: BoxFit.contain,
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: Image.asset(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? 'assets/brand/logo_mark_dark.png'
+                          : 'assets/brand/logo_mark_light.png',
+                      width: 280,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 12),
-              const Spacer(),
               Text(
                 'Find any screenshot by what it says',
                 style: TextStyle(

@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Full-width 52px button with 14px radius (filled or outlined).
 class PrimaryButton extends StatelessWidget {
   const PrimaryButton({
     super.key,

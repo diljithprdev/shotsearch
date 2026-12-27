@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
-import '../data/mock_data.dart';
+import '../data/app_database.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/progress_bar.dart';
@@ -10,8 +12,6 @@ import 'settings_screen.dart';
 
 enum SortMode { relevance, newest }
 
-/// Home screen. Four states from the designs: indexing, empty, results,
-/// no results.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key});
 
@@ -21,13 +21,29 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
+  Timer? _debounce;
   String _query = '';
   SortMode _sort = SortMode.relevance;
+  List<SearchHit> _results = const [];
+  bool _searched = false;
+  int _seq = 0;
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onChanged(String value) {
+    setState(() {
+      _query = value;
+      _results = const [];
+      _searched = false;
+    });
+    _debounce?.cancel();
+    if (value.trim().isEmpty) return;
+    _debounce = Timer(const Duration(milliseconds: 200), _runSearch);
   }
 
   void _setQuery(String value) {
@@ -35,7 +51,29 @@ class _SearchScreenState extends State<SearchScreen> {
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
     );
-    setState(() => _query = value);
+    _onChanged(value);
+  }
+
+  Future<void> _runSearch() async {
+    final q = _query.trim();
+    if (q.isEmpty) return;
+    final state = AppScope.of(context);
+    final seq = ++_seq;
+    final results = await state.search(
+      q,
+      newestFirst: _sort == SortMode.newest,
+    );
+    if (!mounted || seq != _seq || q != _query.trim()) return;
+    setState(() {
+      _results = results;
+      _searched = true;
+    });
+  }
+
+  void _setSort(SortMode mode) {
+    if (_sort == mode) return;
+    setState(() => _sort = mode);
+    if (_query.trim().isNotEmpty) _runSearch();
   }
 
   void _openSettings() {
@@ -49,10 +87,6 @@ class _SearchScreenState extends State<SearchScreen> {
     final state = AppScope.of(context);
     final p = AppPalette.of(context);
     final hasQuery = _query.trim().isNotEmpty;
-    final results = hasQuery ? searchMock(_query) : <MockScreenshot>[];
-    if (_sort == SortMode.newest) {
-      results.sort((a, b) => b.date.compareTo(a.date));
-    }
     return Scaffold(
       body: SafeArea(
         child: Padding(
@@ -89,25 +123,36 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SearchField(
-                controller: _controller,
-                onChanged: (value) => setState(() => _query = value),
-              ),
+              SearchField(controller: _controller, onChanged: _onChanged),
               const SizedBox(height: 16),
               Expanded(
                 child: !hasQuery
                     ? (state.indexing
                           ? _indexingBody(context, p)
                           : _emptyBody(context, state, p))
-                    : (results.isEmpty
-                          ? _noResultsBody(context, p)
-                          : _resultsBody(context, state, p, results)),
+                    : _resultsArea(context, state, p),
               ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _resultsArea(BuildContext context, AppState state, AppPalette p) {
+    if (_results.isNotEmpty) {
+      return _resultsBody(context, state, p);
+    }
+    if (!_searched) {
+      return Center(
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: CircularProgressIndicator(strokeWidth: 2.5, color: p.primary),
+        ),
+      );
+    }
+    return _noResultsBody(context, p);
   }
 
   Widget _indexingBody(BuildContext context, AppPalette p) {
@@ -159,8 +204,10 @@ class _SearchScreenState extends State<SearchScreen> {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 290),
           child: Text(
-            'A shop name, an amount, an order number. '
-            '${state.indexedCount} screenshots are ready.',
+            state.totalCount == 0
+                ? 'No screenshots found yet. Take one and come back.'
+                : 'A shop name, an amount, an order number. '
+                      '${state.indexedCount} screenshots are ready.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, height: 1.45, color: p.muted),
           ),
@@ -224,12 +271,7 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
-  Widget _resultsBody(
-    BuildContext context,
-    AppState state,
-    AppPalette p,
-    List<MockScreenshot> results,
-  ) {
+  Widget _resultsBody(BuildContext context, AppState state, AppPalette p) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -241,20 +283,20 @@ class _SearchScreenState extends State<SearchScreen> {
           children: [
             Expanded(
               child: Text(
-                '${results.length} ${results.length == 1 ? 'match' : 'matches'}',
+                '${_results.length} ${_results.length == 1 ? 'match' : 'matches'}',
                 style: TextStyle(fontSize: 13, color: p.muted),
               ),
             ),
             _SortChip(
               label: 'Relevance',
               selected: _sort == SortMode.relevance,
-              onTap: () => setState(() => _sort = SortMode.relevance),
+              onTap: () => _setSort(SortMode.relevance),
             ),
             const SizedBox(width: 8),
             _SortChip(
               label: 'Newest',
               selected: _sort == SortMode.newest,
-              onTap: () => setState(() => _sort = SortMode.newest),
+              onTap: () => _setSort(SortMode.newest),
             ),
           ],
         ),
@@ -262,9 +304,9 @@ class _SearchScreenState extends State<SearchScreen> {
         Expanded(
           child: ListView.builder(
             padding: EdgeInsets.zero,
-            itemCount: results.length,
+            itemCount: _results.length,
             itemBuilder: (context, i) => ResultRow(
-              item: results[i],
+              item: _results[i],
               query: _query,
               highlightLine: const [2, 5, 3, 4, 1, 2, 6, 0, 3][i % 9],
             ),
