@@ -1,0 +1,23 @@
+#!/bin/sh
+# Forward accepted agent/* branches to GitHub using the laptop's git credentials.
+# Remote "github" is configured in the bare repo by gate.py.
+while read old new ref; do
+  case "$ref" in
+    refs/heads/agent/*)
+      ;;
+    *)
+      continue
+      ;;
+  esac
+  if [ "$new" = "0000000000000000000000000000000000000000" ]; then
+    continue
+  fi
+  echo "gate: forwarding $ref to github..." >&2
+  if GIT_TERMINAL_PROMPT=0 git push --quiet github "$new:$ref" 2>&1; then
+    echo "gate: github now has $ref" >&2
+  else
+    echo "gate: FAILED to forward $ref to github (see message above)." >&2
+    echo "gate: on the laptop, run once: git ls-remote https://github.com/diljithprdev/shotsearch.git" >&2
+  fi
+done
+exit 0
