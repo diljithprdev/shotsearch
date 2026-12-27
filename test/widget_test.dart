@@ -1,30 +1,54 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-
+import 'package:flutter_test/flutter_test.dart';
 import 'package:shotsearch/main.dart';
+import 'package:shotsearch/screens/search_screen.dart';
+import 'package:shotsearch/state/app_state.dart';
+import 'package:shotsearch/theme/app_theme.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Welcome screen explains privacy and asks for photo access', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ShotsearchApp());
+    expect(find.text('Find any screenshot by what it says'), findsOneWidget);
+    expect(find.textContaining('never leave this phone'), findsOneWidget);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.tap(find.text('Allow photos'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Allow Shotsearch to access your photos?'),
+      findsOneWidget,
+    );
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('Search screen shows ready, results and no-results states', (
+    tester,
+  ) async {
+    final state = AppState(permissionGranted: true)..indexedCount = 207;
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      AppScope(
+        notifier: state,
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const SearchScreen(),
+        ),
+      ),
+    );
+
+    // Ready state (nothing typed yet, indexing finished).
+    expect(find.textContaining('screenshots are ready'), findsOneWidget);
+
+    // Results state.
+    await tester.enterText(find.byType(TextField), 'total');
     await tester.pump();
+    expect(find.text('5 matches'), findsOneWidget);
+    expect(find.text('Electricity bill, KSEB'), findsOneWidget);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // No-results state.
+    await tester.enterText(find.byType(TextField), 'passport');
+    await tester.pump();
+    expect(find.text('No matches for “passport”'), findsOneWidget);
+    expect(find.text('Open settings'), findsOneWidget);
   });
 }
