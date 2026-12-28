@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -39,14 +40,21 @@ class AppState extends ChangeNotifier {
   int indexedCount = 0;
   int failedCount = 0;
   DateTime? lastScanAt;
-  bool includeOtherAlbums = false;
+  Set<String>? selectedAlbumIds;
   List<SearchHit> indexedItems = const [];
   List<String> suggestions = const [];
 
   bool _scanning = false;
   bool _disposed = false;
   final Map<String, Future<Uint8List?>> _thumbFutures = {};
+  final Map<String, Future<Uint8List?>> _albumThumbFutures = {};
   final Map<String, Future<String?>> _pathFutures = {};
+
+  String get albumSelectionLabel {
+    final ids = selectedAlbumIds;
+    if (ids == null) return 'Screenshots only';
+    return ids.length == 1 ? '1 album selected' : '${ids.length} albums selected';
+  }
 
   int get pendingCount =>
       (totalCount - indexedCount - failedCount).clamp(0, totalCount);
@@ -82,9 +90,19 @@ class AppState extends ChangeNotifier {
     totalCount = counts.done + counts.failed;
     final stored = await db.getMeta('lastScanAt');
     if (stored != null) lastScanAt = DateTime.tryParse(stored);
+    final storedAlbums = await db.getMeta('selected_albums');
+    if (storedAlbums != null && storedAlbums.isNotEmpty) {
+      try {
+        final ids = (jsonDecode(storedAlbums) as List).whereType<String>().toSet();
+        if (ids.isNotEmpty) selectedAlbumIds = ids;
+      } catch (e, s) {
+        DebugLog.error('db', 'selected_albums parse failed', e, s);
+      }
+    }
     DebugLog.info(
       'db',
-      'state loaded: indexed=$indexedCount failed=$failedCount imported=${counts.imported} lastScan=$stored',
+      'state loaded: indexed=$indexedCount failed=$failedCount imported=${counts.imported} '
+      'selectedAlbums=$selectedAlbumIds lastScan=$stored',
     );
   }
 
@@ -144,13 +162,11 @@ class AppState extends ChangeNotifier {
     final scanWatch = Stopwatch()..start();
     DebugLog.info(
       'scan',
-      'start: forceReindex=$forceReindex includeOtherAlbums=$includeOtherAlbums',
+      'start: forceReindex=$forceReindex selectedAlbums=$selectedAlbumIds',
     );
     try {
       if (forceReindex) await db.clearGallery();
-      final items = await media.listImages(
-        includeAllAlbums: includeOtherAlbums,
-      );
+      final items = await media.listImages(albumIds: selectedAlbumIds);
       final existing = await db.getIndexedAssets();
       final currentIds = {for (final m in items) m.assetId};
       final removed = existing.keys
@@ -262,13 +278,26 @@ class AppState extends ChangeNotifier {
     await startScan(forceReindex: true);
   }
 
-  Future<void> setIncludeOtherAlbums(bool value) async {
-    DebugLog.info('settings', 'includeOtherAlbums=$value');
-    if (includeOtherAlbums == value) return;
-    includeOtherAlbums = value;
+  Future<void> setSelectedAlbums(Set<String> ids) async {
+    if (ids.isEmpty) return;
+    DebugLog.info('settings', 'selectedAlbums=$ids');
+    selectedAlbumIds = {...ids};
+    await db.setMeta('selected_albums', jsonEncode(selectedAlbumIds!.toList()));
     _notify();
     if (!_scanning) unawaited(startScan());
   }
+
+  Future<List<AlbumInfo>> listAlbums() => media.listAlbums();
+
+  Future<Uint8List?> albumThumbnail(String albumId) =>
+      _albumThumbFutures.putIfAbsent(albumId, () async {
+        try {
+          return await media.albumThumbnail(albumId);
+        } catch (e, s) {
+          DebugLog.error('media', 'albumThumbnail failed for $albumId', e, s);
+          return null;
+        }
+      });
 
   Future<SearchHit?> importImage(
     Uint8List bytes, {

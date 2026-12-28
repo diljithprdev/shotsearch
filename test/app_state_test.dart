@@ -7,13 +7,15 @@ import 'package:shotsearch/state/app_state.dart';
 
 import 'fakes.dart';
 
-MediaItem item(String id, {int modified = 1, int day = 1}) => MediaItem(
-  assetId: id,
-  takenAt: DateTime(2026, 12, day),
-  modifiedAt: DateTime.fromMillisecondsSinceEpoch(modified),
-  width: 100,
-  height: 200,
-);
+MediaItem item(String id, {int modified = 1, int day = 1, String? album}) =>
+    MediaItem(
+      assetId: id,
+      takenAt: DateTime(2026, 12, day),
+      modifiedAt: DateTime.fromMillisecondsSinceEpoch(modified),
+      width: 100,
+      height: 200,
+      albumId: album,
+    );
 
 void main() {
   late FakeMediaSource media;
@@ -149,6 +151,56 @@ void main() {
     expect(state.importing, isFalse);
     expect(state.indexedCount, 2);
     expect(state.indexedItems.length, 2);
+  });
+
+  test('default selection scans screenshots and is labelled so', () async {
+    await grantAndFinish();
+    expect(state.selectedAlbumIds, isNull);
+    expect(state.albumSelectionLabel, 'Screenshots only');
+    expect(media.listImagesCalls.last, isNull);
+  });
+
+  test('selected albums filter the scan and persist', () async {
+    media.items = [
+      item('a1', day: 2, album: 'screens'),
+      item('a2', day: 1, album: 'receipts'),
+    ];
+    ocr.texts['/fake/a1.jpg'] = 'Screenshot note';
+    ocr.texts['/fake/a2.jpg'] = 'Receipt total 500';
+    await grantAndFinish();
+    expect(state.indexedCount, 2);
+
+    await state.setSelectedAlbums({'receipts'});
+    await state.waitForIdle();
+    expect(state.selectedAlbumIds, {'receipts'});
+    expect(state.albumSelectionLabel, '1 album selected');
+    expect(media.listImagesCalls.last, {'receipts'});
+    expect(state.totalCount, 1);
+    expect(state.indexedCount, 1);
+    expect(state.indexedItems.single.assetId, 'a2');
+    expect(await state.search('screenshot'), isEmpty);
+    expect((await state.search('receipt')).single.assetId, 'a2');
+    expect(await state.db.getMeta('selected_albums'), contains('receipts'));
+
+    await state.setSelectedAlbums({'screens', 'receipts'});
+    await state.waitForIdle();
+    expect(state.albumSelectionLabel, '2 albums selected');
+    expect(state.totalCount, 2);
+    expect(state.indexedCount, 2);
+  });
+
+  test('saved album selection is restored on next launch', () async {
+    await state.db.setMeta('selected_albums', '["receipts","screens"]');
+    await state.init();
+    expect(state.selectedAlbumIds, {'receipts', 'screens'});
+    expect(state.albumSelectionLabel, '2 albums selected');
+  });
+
+  test('an empty album selection is ignored', () async {
+    await grantAndFinish();
+    await state.setSelectedAlbums({});
+    expect(state.selectedAlbumIds, isNull);
+    expect(state.albumSelectionLabel, 'Screenshots only');
   });
 
   test('suggestions follow indexed content and committed searches only', () async {

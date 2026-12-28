@@ -8,6 +8,7 @@ import '../debug_log.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/back_header.dart';
+import 'albums_screen.dart';
 import 'index_status_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -104,15 +105,20 @@ class SettingsScreen extends StatelessWidget {
                       child: Column(
                         children: [
                           _SettingsRow(
-                            title: 'Include other albums',
-                            subtitle: 'Search photos beyond screenshots',
-                            trailing: Switch(
-                              value: state.includeOtherAlbums,
-                              onChanged: (value) {
-                                DebugLog.info('ui', 'include other albums -> $value');
-                                state.setIncludeOtherAlbums(value);
-                              },
+                            title: 'Select albums',
+                            subtitle: state.albumSelectionLabel,
+                            trailing: Text(
+                              '›',
+                              style: TextStyle(fontSize: 20, color: p.muted),
                             ),
+                            onTap: () {
+                              DebugLog.info('ui', 'open select albums');
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const AlbumsScreen(),
+                                ),
+                              );
+                            },
                           ),
                           Divider(height: 1, thickness: 1, color: p.border),
                           _SettingsRow(

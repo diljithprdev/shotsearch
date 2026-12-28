@@ -5,12 +5,18 @@ import 'package:shotsearch/services/media_source.dart';
 import 'package:shotsearch/services/ocr_service.dart';
 
 class FakeMediaSource implements MediaSource {
-  FakeMediaSource({this.permission = false, List<MediaItem>? items})
-    : items = items ?? [];
+  FakeMediaSource({
+    this.permission = false,
+    List<MediaItem>? items,
+    List<AlbumInfo>? albums,
+  }) : items = items ?? [],
+       albums = albums ?? [];
 
   bool permission;
   List<MediaItem> items;
+  List<AlbumInfo> albums;
   final Set<String> missingFiles = {};
+  final List<Set<String>?> listImagesCalls = [];
   int permissionRequests = 0;
 
   @override
@@ -23,8 +29,17 @@ class FakeMediaSource implements MediaSource {
   }
 
   @override
-  Future<List<MediaItem>> listImages({required bool includeAllAlbums}) async =>
-      List.of(items);
+  Future<List<AlbumInfo>> listAlbums() async => List.of(albums);
+
+  @override
+  Future<List<MediaItem>> listImages({Set<String>? albumIds}) async {
+    listImagesCalls.add(albumIds);
+    if (albumIds == null) return List.of(items);
+    return items.where((m) => albumIds.contains(m.albumId)).toList();
+  }
+
+  @override
+  Future<Uint8List?> albumThumbnail(String albumId) async => null;
 
   @override
   Future<String?> filePath(String assetId) async =>
