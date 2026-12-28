@@ -30,7 +30,7 @@ void backgroundCallbackDispatcher() {
         media: PhotoManagerMediaSource(),
         ocr: MlKitOcrService(),
       );
-      await state.init();
+      await state.runBackgroundScan();
       await state.waitForIdle();
       DebugLog.info('bg', 'task=$task finished');
       await DebugLog.flush();
@@ -51,6 +51,7 @@ Future<void> initBackgroundIndexing() async {
       _periodicTaskName,
       backgroundScanTask,
       frequency: const Duration(hours: 6),
+      initialDelay: const Duration(minutes: 30),
       existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
       constraints: Constraints(requiresBatteryNotLow: true),
     );

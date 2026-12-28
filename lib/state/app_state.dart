@@ -99,6 +99,15 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> runBackgroundScan() async {
+    try {
+      await _loadState();
+      await startScan();
+    } catch (e, s) {
+      DebugLog.error('bg', 'background scan failed', e, s);
+    }
+  }
+
   Future<void> startScan({bool forceReindex = false}) async {
     if (_scanning || _disposed) {
       DebugLog.info('scan', 'startScan skipped (scanning=$_scanning disposed=$_disposed)');
