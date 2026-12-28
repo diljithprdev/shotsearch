@@ -116,6 +116,38 @@ class $ImageRecordsTable extends ImageRecords
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('gallery'),
+  );
+  static const VerificationMeta _localPathMeta = const VerificationMeta(
+    'localPath',
+  );
+  @override
+  late final GeneratedColumn<String> localPath = GeneratedColumn<String>(
+    'local_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _thumbPathMeta = const VerificationMeta(
+    'thumbPath',
+  );
+  @override
+  late final GeneratedColumn<String> thumbPath = GeneratedColumn<String>(
+    'thumb_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -128,6 +160,9 @@ class $ImageRecordsTable extends ImageRecords
     height,
     status,
     indexedAt,
+    source,
+    localPath,
+    thumbPath,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -206,6 +241,24 @@ class $ImageRecordsTable extends ImageRecords
         indexedAt.isAcceptableOrUnknown(data['indexed_at']!, _indexedAtMeta),
       );
     }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('local_path')) {
+      context.handle(
+        _localPathMeta,
+        localPath.isAcceptableOrUnknown(data['local_path']!, _localPathMeta),
+      );
+    }
+    if (data.containsKey('thumb_path')) {
+      context.handle(
+        _thumbPathMeta,
+        thumbPath.isAcceptableOrUnknown(data['thumb_path']!, _thumbPathMeta),
+      );
+    }
     return context;
   }
 
@@ -255,6 +308,18 @@ class $ImageRecordsTable extends ImageRecords
         DriftSqlType.int,
         data['${effectivePrefix}indexed_at'],
       ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      localPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_path'],
+      ),
+      thumbPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thumb_path'],
+      ),
     );
   }
 
@@ -273,10 +338,11 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
   final int modifiedAt;
   final int width;
   final int height;
-
-  /// 'done' or 'failed'
   final String status;
   final int? indexedAt;
+  final String source;
+  final String? localPath;
+  final String? thumbPath;
   const ImageRecord({
     required this.id,
     required this.assetId,
@@ -288,6 +354,9 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
     required this.height,
     required this.status,
     this.indexedAt,
+    required this.source,
+    this.localPath,
+    this.thumbPath,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -303,6 +372,13 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
     map['status'] = Variable<String>(status);
     if (!nullToAbsent || indexedAt != null) {
       map['indexed_at'] = Variable<int>(indexedAt);
+    }
+    map['source'] = Variable<String>(source);
+    if (!nullToAbsent || localPath != null) {
+      map['local_path'] = Variable<String>(localPath);
+    }
+    if (!nullToAbsent || thumbPath != null) {
+      map['thumb_path'] = Variable<String>(thumbPath);
     }
     return map;
   }
@@ -321,6 +397,13 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
       indexedAt: indexedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(indexedAt),
+      source: Value(source),
+      localPath: localPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localPath),
+      thumbPath: thumbPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(thumbPath),
     );
   }
 
@@ -340,6 +423,9 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
       height: serializer.fromJson<int>(json['height']),
       status: serializer.fromJson<String>(json['status']),
       indexedAt: serializer.fromJson<int?>(json['indexedAt']),
+      source: serializer.fromJson<String>(json['source']),
+      localPath: serializer.fromJson<String?>(json['localPath']),
+      thumbPath: serializer.fromJson<String?>(json['thumbPath']),
     );
   }
   @override
@@ -356,6 +442,9 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
       'height': serializer.toJson<int>(height),
       'status': serializer.toJson<String>(status),
       'indexedAt': serializer.toJson<int?>(indexedAt),
+      'source': serializer.toJson<String>(source),
+      'localPath': serializer.toJson<String?>(localPath),
+      'thumbPath': serializer.toJson<String?>(thumbPath),
     };
   }
 
@@ -370,6 +459,9 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
     int? height,
     String? status,
     Value<int?> indexedAt = const Value.absent(),
+    String? source,
+    Value<String?> localPath = const Value.absent(),
+    Value<String?> thumbPath = const Value.absent(),
   }) => ImageRecord(
     id: id ?? this.id,
     assetId: assetId ?? this.assetId,
@@ -381,6 +473,9 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
     height: height ?? this.height,
     status: status ?? this.status,
     indexedAt: indexedAt.present ? indexedAt.value : this.indexedAt,
+    source: source ?? this.source,
+    localPath: localPath.present ? localPath.value : this.localPath,
+    thumbPath: thumbPath.present ? thumbPath.value : this.thumbPath,
   );
   ImageRecord copyWithCompanion(ImageRecordsCompanion data) {
     return ImageRecord(
@@ -396,6 +491,9 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
       height: data.height.present ? data.height.value : this.height,
       status: data.status.present ? data.status.value : this.status,
       indexedAt: data.indexedAt.present ? data.indexedAt.value : this.indexedAt,
+      source: data.source.present ? data.source.value : this.source,
+      localPath: data.localPath.present ? data.localPath.value : this.localPath,
+      thumbPath: data.thumbPath.present ? data.thumbPath.value : this.thumbPath,
     );
   }
 
@@ -411,7 +509,10 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
           ..write('width: $width, ')
           ..write('height: $height, ')
           ..write('status: $status, ')
-          ..write('indexedAt: $indexedAt')
+          ..write('indexedAt: $indexedAt, ')
+          ..write('source: $source, ')
+          ..write('localPath: $localPath, ')
+          ..write('thumbPath: $thumbPath')
           ..write(')'))
         .toString();
   }
@@ -428,6 +529,9 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
     height,
     status,
     indexedAt,
+    source,
+    localPath,
+    thumbPath,
   );
   @override
   bool operator ==(Object other) =>
@@ -442,7 +546,10 @@ class ImageRecord extends DataClass implements Insertable<ImageRecord> {
           other.width == this.width &&
           other.height == this.height &&
           other.status == this.status &&
-          other.indexedAt == this.indexedAt);
+          other.indexedAt == this.indexedAt &&
+          other.source == this.source &&
+          other.localPath == this.localPath &&
+          other.thumbPath == this.thumbPath);
 }
 
 class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
@@ -456,6 +563,9 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
   final Value<int> height;
   final Value<String> status;
   final Value<int?> indexedAt;
+  final Value<String> source;
+  final Value<String?> localPath;
+  final Value<String?> thumbPath;
   const ImageRecordsCompanion({
     this.id = const Value.absent(),
     this.assetId = const Value.absent(),
@@ -467,6 +577,9 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
     this.height = const Value.absent(),
     this.status = const Value.absent(),
     this.indexedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.thumbPath = const Value.absent(),
   });
   ImageRecordsCompanion.insert({
     this.id = const Value.absent(),
@@ -479,6 +592,9 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
     this.height = const Value.absent(),
     required String status,
     this.indexedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.localPath = const Value.absent(),
+    this.thumbPath = const Value.absent(),
   }) : assetId = Value(assetId),
        takenAt = Value(takenAt),
        modifiedAt = Value(modifiedAt),
@@ -494,6 +610,9 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
     Expression<int>? height,
     Expression<String>? status,
     Expression<int>? indexedAt,
+    Expression<String>? source,
+    Expression<String>? localPath,
+    Expression<String>? thumbPath,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -506,6 +625,9 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
       if (height != null) 'height': height,
       if (status != null) 'status': status,
       if (indexedAt != null) 'indexed_at': indexedAt,
+      if (source != null) 'source': source,
+      if (localPath != null) 'local_path': localPath,
+      if (thumbPath != null) 'thumb_path': thumbPath,
     });
   }
 
@@ -520,6 +642,9 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
     Value<int>? height,
     Value<String>? status,
     Value<int?>? indexedAt,
+    Value<String>? source,
+    Value<String?>? localPath,
+    Value<String?>? thumbPath,
   }) {
     return ImageRecordsCompanion(
       id: id ?? this.id,
@@ -532,6 +657,9 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
       height: height ?? this.height,
       status: status ?? this.status,
       indexedAt: indexedAt ?? this.indexedAt,
+      source: source ?? this.source,
+      localPath: localPath ?? this.localPath,
+      thumbPath: thumbPath ?? this.thumbPath,
     );
   }
 
@@ -568,6 +696,15 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
     if (indexedAt.present) {
       map['indexed_at'] = Variable<int>(indexedAt.value);
     }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (localPath.present) {
+      map['local_path'] = Variable<String>(localPath.value);
+    }
+    if (thumbPath.present) {
+      map['thumb_path'] = Variable<String>(thumbPath.value);
+    }
     return map;
   }
 
@@ -583,7 +720,10 @@ class ImageRecordsCompanion extends UpdateCompanion<ImageRecord> {
           ..write('width: $width, ')
           ..write('height: $height, ')
           ..write('status: $status, ')
-          ..write('indexedAt: $indexedAt')
+          ..write('indexedAt: $indexedAt, ')
+          ..write('source: $source, ')
+          ..write('localPath: $localPath, ')
+          ..write('thumbPath: $thumbPath')
           ..write(')'))
         .toString();
   }
@@ -824,6 +964,9 @@ typedef $$ImageRecordsTableCreateCompanionBuilder =
       Value<int> height,
       required String status,
       Value<int?> indexedAt,
+      Value<String> source,
+      Value<String?> localPath,
+      Value<String?> thumbPath,
     });
 typedef $$ImageRecordsTableUpdateCompanionBuilder =
     ImageRecordsCompanion Function({
@@ -837,6 +980,9 @@ typedef $$ImageRecordsTableUpdateCompanionBuilder =
       Value<int> height,
       Value<String> status,
       Value<int?> indexedAt,
+      Value<String> source,
+      Value<String?> localPath,
+      Value<String?> thumbPath,
     });
 
 class $$ImageRecordsTableFilterComposer
@@ -895,6 +1041,21 @@ class $$ImageRecordsTableFilterComposer
 
   ColumnFilters<int> get indexedAt => $composableBuilder(
     column: $table.indexedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get thumbPath => $composableBuilder(
+    column: $table.thumbPath,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -957,6 +1118,21 @@ class $$ImageRecordsTableOrderingComposer
     column: $table.indexedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localPath => $composableBuilder(
+    column: $table.localPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get thumbPath => $composableBuilder(
+    column: $table.thumbPath,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ImageRecordsTableAnnotationComposer
@@ -999,6 +1175,15 @@ class $$ImageRecordsTableAnnotationComposer
 
   GeneratedColumn<int> get indexedAt =>
       $composableBuilder(column: $table.indexedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get localPath =>
+      $composableBuilder(column: $table.localPath, builder: (column) => column);
+
+  GeneratedColumn<String> get thumbPath =>
+      $composableBuilder(column: $table.thumbPath, builder: (column) => column);
 }
 
 class $$ImageRecordsTableTableManager
@@ -1042,6 +1227,9 @@ class $$ImageRecordsTableTableManager
                 Value<int> height = const Value.absent(),
                 Value<String> status = const Value.absent(),
                 Value<int?> indexedAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> localPath = const Value.absent(),
+                Value<String?> thumbPath = const Value.absent(),
               }) => ImageRecordsCompanion(
                 id: id,
                 assetId: assetId,
@@ -1053,6 +1241,9 @@ class $$ImageRecordsTableTableManager
                 height: height,
                 status: status,
                 indexedAt: indexedAt,
+                source: source,
+                localPath: localPath,
+                thumbPath: thumbPath,
               ),
           createCompanionCallback:
               ({
@@ -1066,6 +1257,9 @@ class $$ImageRecordsTableTableManager
                 Value<int> height = const Value.absent(),
                 required String status,
                 Value<int?> indexedAt = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String?> localPath = const Value.absent(),
+                Value<String?> thumbPath = const Value.absent(),
               }) => ImageRecordsCompanion.insert(
                 id: id,
                 assetId: assetId,
@@ -1077,6 +1271,9 @@ class $$ImageRecordsTableTableManager
                 height: height,
                 status: status,
                 indexedAt: indexedAt,
+                source: source,
+                localPath: localPath,
+                thumbPath: thumbPath,
               ),
           withReferenceMapper: (p0) => p0
               .map(

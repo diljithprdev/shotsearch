@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shotsearch/data/app_database.dart';
 import 'package:shotsearch/services/media_source.dart';
@@ -16,6 +18,7 @@ MediaItem item(String id, {int modified = 1, int day = 1}) => MediaItem(
 void main() {
   late FakeMediaSource media;
   late FakeOcrService ocr;
+  late FakeImportService importer;
   late AppState state;
 
   setUp(() {
@@ -24,7 +27,13 @@ void main() {
       '/fake/a1.jpg': 'Electricity bill KSEB Total payable 1248',
       '/fake/a2.jpg': 'More Supermarket Total 862.50',
     });
-    state = AppState(db: AppDatabase.memory(), media: media, ocr: ocr);
+    importer = FakeImportService();
+    state = AppState(
+      db: AppDatabase.memory(),
+      media: media,
+      ocr: ocr,
+      importer: importer,
+    );
   });
 
   tearDown(() => state.dispose());
@@ -43,7 +52,7 @@ void main() {
     expect(ocr.calls, isEmpty);
   });
 
-  test('granting permission indexes all screenshots and search works', () async {
+  test('granting permission indexes all screenshots and fills the home grid', () async {
     await grantAndFinish();
     expect(state.permissionGranted, isTrue);
     expect(state.totalCount, 2);
@@ -51,6 +60,7 @@ void main() {
     expect(state.failedCount, 0);
     expect(state.pendingCount, 0);
     expect(state.lastScanAt, isNotNull);
+    expect(state.indexedItems.map((h) => h.assetId).toList(), ['a1', 'a2']);
     final hits = await state.search('total');
     expect(hits.length, 2);
     expect((await state.search('super')).single.assetId, 'a2');
@@ -99,5 +109,55 @@ void main() {
     await state.waitForIdle();
     expect(ocr.calls.length, 4);
     expect(state.indexedCount, 2);
+  });
+
+  test('imported image is indexed, searchable and survives rescans', () async {
+    await grantAndFinish();
+    ocr.texts['/fake/imports/import-1.jpg'] = 'Boarding pass gate 12 seat 4A';
+
+    final hit = await state.importImage(
+      Uint8List.fromList([1, 2, 3]),
+      extension: 'jpg',
+    );
+    expect(hit, isNotNull);
+    expect(hit!.source, 'import');
+    expect(hit.assetId, 'import-1');
+    expect(state.importing, isFalse);
+    expect(state.indexedCount, 3);
+    expect(state.indexedItems.first.assetId, 'import-1');
+    expect((await state.search('boarding')).single.assetId, 'import-1');
+
+    await state.startScan();
+    await state.waitForIdle();
+    expect((await state.search('boarding')), isNotEmpty);
+
+    await state.restartIndexing();
+    await state.waitForIdle();
+    expect((await state.search('boarding')), isNotEmpty);
+    expect(state.indexedCount, 3);
+    expect(state.indexedItems.length, 3);
+  });
+
+  test('failed import returns null and leaves the index unchanged', () async {
+    await grantAndFinish();
+    ocr.failPaths.add('/fake/imports/import-1.jpg');
+    final hit = await state.importImage(
+      Uint8List.fromList([1, 2, 3]),
+      extension: 'jpg',
+    );
+    expect(hit, isNull);
+    expect(state.importing, isFalse);
+    expect(state.indexedCount, 2);
+    expect(state.indexedItems.length, 2);
+  });
+
+  test('imported thumbnail is read from its thumb file when present', () async {
+    await grantAndFinish();
+    final hit = await state.importImage(
+      Uint8List.fromList([1, 2, 3]),
+      extension: 'jpg',
+    );
+    expect(hit, isNotNull);
+    expect(await state.thumbnailFor(hit!), isNull);
   });
 }

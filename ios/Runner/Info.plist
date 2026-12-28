@@ -6,6 +6,8 @@
 	<true/>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Shotsearch reads text from your screenshots on this device to make them searchable. Nothing is uploaded.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Shotsearch uses the camera to take a photo and read its text on this device. Nothing is uploaded.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>

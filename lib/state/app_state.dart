@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
 import '../data/app_database.dart';
 import '../debug_log.dart';
+import '../services/import_service.dart';
 import '../services/media_source.dart';
 import '../services/ocr_service.dart';
 import '../util/format.dart';
@@ -18,19 +20,27 @@ class AppScope extends InheritedNotifier<AppState> {
 }
 
 class AppState extends ChangeNotifier {
-  AppState({required this.db, required this.media, required this.ocr});
+  AppState({
+    required this.db,
+    required this.media,
+    required this.ocr,
+    ImportService? importer,
+  }) : importer = importer ?? FileImportService();
 
   final AppDatabase db;
   final MediaSource media;
   final OcrService ocr;
+  final ImportService importer;
 
   bool permissionGranted = false;
   bool indexing = false;
+  bool importing = false;
   int totalCount = 0;
   int indexedCount = 0;
   int failedCount = 0;
   DateTime? lastScanAt;
   bool includeOtherAlbums = false;
+  List<SearchHit> indexedItems = const [];
 
   bool _scanning = false;
   bool _disposed = false;
@@ -56,6 +66,7 @@ class AppState extends ChangeNotifier {
       permissionGranted = await media.hasPermission();
       DebugLog.info('app', 'init: permissionGranted=$permissionGranted');
       await _loadState();
+      await refreshIndexed();
       _notify();
       if (permissionGranted) unawaited(startScan());
     } catch (e, s) {
@@ -72,8 +83,17 @@ class AppState extends ChangeNotifier {
     if (stored != null) lastScanAt = DateTime.tryParse(stored);
     DebugLog.info(
       'db',
-      'state loaded: indexed=$indexedCount failed=$failedCount lastScan=$stored',
+      'state loaded: indexed=$indexedCount failed=$failedCount imported=${counts.imported} lastScan=$stored',
     );
+  }
+
+  Future<void> refreshIndexed() async {
+    try {
+      indexedItems = await db.listIndexed();
+    } catch (e, s) {
+      DebugLog.error('db', 'listIndexed failed', e, s);
+    }
+    _notify();
   }
 
   Future<bool> grantPermission() async {
@@ -110,7 +130,10 @@ class AppState extends ChangeNotifier {
 
   Future<void> startScan({bool forceReindex = false}) async {
     if (_scanning || _disposed) {
-      DebugLog.info('scan', 'startScan skipped (scanning=$_scanning disposed=$_disposed)');
+      DebugLog.info(
+        'scan',
+        'startScan skipped (scanning=$_scanning disposed=$_disposed)',
+      );
       return;
     }
     _scanning = true;
@@ -122,7 +145,7 @@ class AppState extends ChangeNotifier {
       'start: forceReindex=$forceReindex includeOtherAlbums=$includeOtherAlbums',
     );
     try {
-      if (forceReindex) await db.clearAll();
+      if (forceReindex) await db.clearGallery();
       final items = await media.listImages(
         includeAllAlbums: includeOtherAlbums,
       );
@@ -133,8 +156,8 @@ class AppState extends ChangeNotifier {
           .toList();
       if (removed.isNotEmpty) await db.deleteAssets(removed);
 
-      totalCount = items.length;
       final counts = await db.getCounts();
+      totalCount = items.length + counts.imported;
       indexedCount = counts.done;
       failedCount = counts.failed;
       _notify();
@@ -145,8 +168,8 @@ class AppState extends ChangeNotifier {
       }).toList();
       DebugLog.info(
         'scan',
-        'gallery=${items.length} existing=${existing.length} removed=${removed.length} '
-        'pending=${pending.length} indexed=$indexedCount failed=$failedCount',
+        'gallery=${items.length} imported=${counts.imported} existing=${existing.length} '
+        'removed=${removed.length} pending=${pending.length} indexed=$indexedCount failed=$failedCount',
       );
 
       var done = 0;
@@ -178,6 +201,7 @@ class AppState extends ChangeNotifier {
             'ocr',
             'ok ${item.assetId} chars=${text.length} ms=${itemWatch.elapsedMilliseconds}',
           );
+          await refreshIndexed();
         } catch (e, s) {
           try {
             await db.saveFailed(
@@ -186,7 +210,12 @@ class AppState extends ChangeNotifier {
               modifiedAt: item.modifiedAt.millisecondsSinceEpoch,
             );
           } catch (dbError, dbStack) {
-            DebugLog.error('db', 'saveFailed ${item.assetId} failed', dbError, dbStack);
+            DebugLog.error(
+              'db',
+              'saveFailed ${item.assetId} failed',
+              dbError,
+              dbStack,
+            );
           }
           if (prev == null) {
             failedCount++;
@@ -200,8 +229,8 @@ class AppState extends ChangeNotifier {
             e,
             s,
           );
+          _notify();
         }
-        _notify();
       }
 
       lastScanAt = DateTime.now();
@@ -220,7 +249,7 @@ class AppState extends ChangeNotifier {
         final counts = await db.getCounts();
         indexedCount = counts.done;
         failedCount = counts.failed;
-        _notify();
+        await refreshIndexed();
       }
     }
   }
@@ -239,6 +268,51 @@ class AppState extends ChangeNotifier {
     if (!_scanning) unawaited(startScan());
   }
 
+  Future<SearchHit?> importImage(
+    Uint8List bytes, {
+    required String extension,
+  }) async {
+    if (_disposed || importing) return null;
+    importing = true;
+    _notify();
+    final watch = Stopwatch()..start();
+    try {
+      final prepared = await importer.save(bytes, extension: extension);
+      DebugLog.info(
+        'import',
+        'saved ${prepared.assetId} local=${prepared.localPath} thumb=${prepared.thumbPath}',
+      );
+      final text = (await ocr.recognizeFile(prepared.localPath)).trim();
+      final now = DateTime.now().millisecondsSinceEpoch;
+      await db.saveIndexed(
+        assetId: prepared.assetId,
+        title: deriveTitle(text),
+        text: text,
+        takenAt: now,
+        modifiedAt: now,
+        source: 'import',
+        localPath: prepared.localPath,
+        thumbPath: prepared.thumbPath,
+      );
+      await _loadState();
+      await refreshIndexed();
+      DebugLog.info(
+        'import',
+        'ok ${prepared.assetId} chars=${text.length} ms=${watch.elapsedMilliseconds}',
+      );
+      for (final hit in indexedItems) {
+        if (hit.assetId == prepared.assetId) return hit;
+      }
+      return null;
+    } catch (e, s) {
+      DebugLog.error('import', 'failed', e, s);
+      return null;
+    } finally {
+      importing = false;
+      _notify();
+    }
+  }
+
   Future<List<SearchHit>> search(String query, {bool newestFirst = false}) async {
     final watch = Stopwatch()..start();
     try {
@@ -254,28 +328,42 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<Uint8List?> thumbnail(String assetId) => _thumbFutures.putIfAbsent(
-    assetId,
-    () async {
-      try {
-        return await media.thumbnail(assetId, 120, 160);
-      } catch (e, s) {
-        DebugLog.error('thumb', 'thumbnail failed for $assetId', e, s);
-        return null;
-      }
-    },
-  );
-
-  Future<String?> filePath(String assetId) =>
-      _pathFutures.putIfAbsent(assetId, () async {
+  Future<Uint8List?> thumbnailFor(SearchHit item) =>
+      _thumbFutures.putIfAbsent(item.assetId, () async {
         try {
-          final path = await media.filePath(assetId);
+          final thumb = item.thumbPath;
+          if (thumb != null && thumb.isNotEmpty) {
+            final file = File(thumb);
+            if (await file.exists()) return await file.readAsBytes();
+          }
+          if (item.source == 'import') {
+            final local = item.localPath;
+            if (local != null) {
+              final file = File(local);
+              if (await file.exists()) return await file.readAsBytes();
+            }
+            return null;
+          }
+          return await media.thumbnail(item.assetId, 120, 160);
+        } catch (e, s) {
+          DebugLog.error('thumb', 'thumbnail failed for ${item.assetId}', e, s);
+          return null;
+        }
+      });
+
+  Future<String?> filePathFor(SearchHit item) =>
+      _pathFutures.putIfAbsent(item.assetId, () async {
+        try {
+          if (item.source == 'import' && item.localPath != null) {
+            return item.localPath;
+          }
+          final path = await media.filePath(item.assetId);
           if (path == null) {
-            DebugLog.info('media', 'filePath not found for $assetId');
+            DebugLog.info('media', 'filePath not found for ${item.assetId}');
           }
           return path;
         } catch (e, s) {
-          DebugLog.error('media', 'filePath failed for $assetId', e, s);
+          DebugLog.error('media', 'filePath failed for ${item.assetId}', e, s);
           return null;
         }
       });

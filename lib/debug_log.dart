@@ -5,11 +5,13 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-/// Dev-build file logger. Appends one line per operation to
-/// `<external files dir>/logs/shotsearch-debug.log` and mirrors to logcat.
+import 'app_info.dart';
+
+/// Dev-build file logger. In the prod build every method is a no-op.
 class DebugLog {
   DebugLog._();
 
+  static bool enabled = kDevBuild;
   static File? _file;
   static Future<void> _queue = Future.value();
   static final List<String> _buffer = [];
@@ -17,12 +19,15 @@ class DebugLog {
   static String? get filePath => _file?.path;
 
   static Future<void> init({Directory? directoryOverride}) async {
+    if (directoryOverride != null) enabled = true;
+    if (!enabled) return;
     try {
       Directory base;
       if (directoryOverride != null) {
         base = directoryOverride;
       } else if (Platform.isAndroid) {
-        base = await getExternalStorageDirectory() ??
+        base =
+            await getExternalStorageDirectory() ??
             await getApplicationDocumentsDirectory();
       } else {
         base = await getApplicationDocumentsDirectory();
@@ -68,12 +73,19 @@ class DebugLog {
   }
 
   static void info(String tag, String message) {
+    if (!enabled) return;
     final line = '${_stamp()} I/$tag $message';
     debugPrint('[Shotsearch] $line');
     _write(line);
   }
 
-  static void error(String tag, String message, Object error, [StackTrace? stack]) {
+  static void error(
+    String tag,
+    String message,
+    Object error, [
+    StackTrace? stack,
+  ]) {
+    if (!enabled) return;
     final trace = stack == null ? '' : '\n${stack.toString().trimRight()}';
     final line = '${_stamp()} E/$tag $message :: $error$trace';
     debugPrint('[Shotsearch] $line');

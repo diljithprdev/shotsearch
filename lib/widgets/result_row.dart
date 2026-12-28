@@ -44,7 +44,7 @@ class ResultRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _Thumbnail(
-              assetId: item.assetId,
+              item: item,
               state: state,
               highlightLine: highlightLine,
             ),
@@ -86,12 +86,12 @@ class ResultRow extends StatelessWidget {
 
 class _Thumbnail extends StatelessWidget {
   const _Thumbnail({
-    required this.assetId,
+    required this.item,
     required this.state,
     required this.highlightLine,
   });
 
-  final String assetId;
+  final SearchHit item;
   final AppState state;
   final int highlightLine;
 
@@ -109,7 +109,7 @@ class _Thumbnail extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
         ),
         child: FutureBuilder<Uint8List?>(
-          future: state.thumbnail(assetId),
+          future: state.thumbnailFor(item),
           builder: (context, snapshot) {
             final data = snapshot.data;
             if (data != null) {

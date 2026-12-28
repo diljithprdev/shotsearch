@@ -19,9 +19,11 @@ class ImageRecords extends Table {
   IntColumn get modifiedAt => integer()();
   IntColumn get width => integer().withDefault(const Constant(0))();
   IntColumn get height => integer().withDefault(const Constant(0))();
-
   TextColumn get status => text()();
   IntColumn get indexedAt => integer().nullable()();
+  TextColumn get source => text().withDefault(const Constant('gallery'))();
+  TextColumn get localPath => text().nullable()();
+  TextColumn get thumbPath => text().nullable()();
 }
 
 class MetaEntries extends Table {
@@ -40,6 +42,9 @@ class SearchHit {
     required this.text,
     required this.snippet,
     required this.takenAt,
+    this.source = 'gallery',
+    this.localPath,
+    this.thumbPath,
   });
 
   final int id;
@@ -50,6 +55,9 @@ class SearchHit {
   // Matched words are wrapped in \u0001 ... \u0002 by FTS5 snippet().
   final String snippet;
   final DateTime takenAt;
+  final String source;
+  final String? localPath;
+  final String? thumbPath;
 }
 
 class IndexedAsset {
@@ -60,22 +68,28 @@ class IndexedAsset {
 }
 
 class DbCounts {
-  const DbCounts({required this.done, required this.failed});
+  const DbCounts({
+    required this.done,
+    required this.failed,
+    this.imported = 0,
+  });
 
   final int done;
   final int failed;
+  final int imported;
 }
 
 @DriftDatabase(tables: [ImageRecords, MetaEntries])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
-  factory AppDatabase.open(String path) => AppDatabase(NativeDatabase(File(path)));
+  factory AppDatabase.open(String path) =>
+      AppDatabase(NativeDatabase(File(path)));
 
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -86,10 +100,21 @@ class AppDatabase extends _$AppDatabase {
         "text, image_id UNINDEXED, tokenize='unicode61 remove_diacritics 2')",
       );
     },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await customStatement(
+          "ALTER TABLE images ADD COLUMN source TEXT NOT NULL DEFAULT 'gallery'",
+        );
+        await customStatement('ALTER TABLE images ADD COLUMN local_path TEXT');
+        await customStatement('ALTER TABLE images ADD COLUMN thumb_path TEXT');
+      }
+    },
   );
 
   Future<Map<String, IndexedAsset>> getIndexedAssets() async {
-    final rows = await select(imageRecords).get();
+    final rows = await (select(
+      imageRecords,
+    )..where((t) => t.source.equals('gallery'))).get();
     return {
       for (final r in rows)
         r.assetId: IndexedAsset(modifiedAt: r.modifiedAt, status: r.status),
@@ -98,17 +123,22 @@ class AppDatabase extends _$AppDatabase {
 
   Future<DbCounts> getCounts() async {
     final rows = await customSelect(
-      'SELECT status, COUNT(*) AS c FROM images GROUP BY status',
+      'SELECT status, source, COUNT(*) AS c FROM images GROUP BY status, source',
     ).get();
     var done = 0;
     var failed = 0;
+    var imported = 0;
     for (final row in rows) {
       final status = row.read<String>('status');
+      final source = row.read<String>('source');
       final count = row.read<int>('c');
-      if (status == 'done') done = count;
-      if (status == 'failed') failed = count;
+      if (status == 'done') {
+        done += count;
+        if (source == 'import') imported += count;
+      }
+      if (status == 'failed') failed += count;
     }
-    return DbCounts(done: done, failed: failed);
+    return DbCounts(done: done, failed: failed, imported: imported);
   }
 
   Future<int> _upsert(ImageRecordsCompanion row, String assetId) async {
@@ -116,7 +146,9 @@ class AppDatabase extends _$AppDatabase {
       imageRecords,
     )..where((t) => t.assetId.equals(assetId))).getSingleOrNull();
     if (existing == null) return into(imageRecords).insert(row);
-    await (update(imageRecords)..where((t) => t.id.equals(existing.id))).write(row);
+    await (update(
+      imageRecords,
+    )..where((t) => t.id.equals(existing.id))).write(row);
     return existing.id;
   }
 
@@ -128,6 +160,9 @@ class AppDatabase extends _$AppDatabase {
     required int modifiedAt,
     int width = 0,
     int height = 0,
+    String source = 'gallery',
+    String? localPath,
+    String? thumbPath,
   }) async {
     await transaction(() async {
       final id = await _upsert(
@@ -141,6 +176,9 @@ class AppDatabase extends _$AppDatabase {
           height: Value(height),
           status: 'done',
           indexedAt: Value(DateTime.now().millisecondsSinceEpoch),
+          source: Value(source),
+          localPath: Value(localPath),
+          thumbPath: Value(thumbPath),
         ),
         assetId,
       );
@@ -178,7 +216,9 @@ class AppDatabase extends _$AppDatabase {
           imageRecords,
         )..where((t) => t.assetId.equals(assetId))).getSingleOrNull();
         if (row == null) continue;
-        await customStatement('DELETE FROM images_fts WHERE image_id = ?', [row.id]);
+        await customStatement('DELETE FROM images_fts WHERE image_id = ?', [
+          row.id,
+        ]);
         await (delete(imageRecords)..where((t) => t.id.equals(row.id))).go();
       }
     });
@@ -188,6 +228,18 @@ class AppDatabase extends _$AppDatabase {
     await transaction(() async {
       await customStatement('DELETE FROM images_fts');
       await delete(imageRecords).go();
+    });
+  }
+
+  Future<void> clearGallery() async {
+    await transaction(() async {
+      await customStatement(
+        "DELETE FROM images_fts WHERE image_id IN "
+        "(SELECT id FROM images WHERE source = 'gallery')",
+      );
+      await (delete(
+        imageRecords,
+      )..where((t) => t.source.equals('gallery'))).go();
     });
   }
 
@@ -204,29 +256,42 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  static SearchHit _hitFromRow(QueryRow r, String snippet) => SearchHit(
+    id: r.read<int>('id'),
+    assetId: r.read<String>('asset_id'),
+    title: r.read<String>('title'),
+    text: r.read<String>('body'),
+    snippet: snippet,
+    takenAt: DateTime.fromMillisecondsSinceEpoch(r.read<int>('taken_at')),
+    source: r.read<String>('source'),
+    localPath: r.readNullable<String>('local_path'),
+    thumbPath: r.readNullable<String>('thumb_path'),
+  );
+
   Future<List<SearchHit>> search(String query, {bool newestFirst = false}) async {
     final tokens = parseQueryTokens(query);
     if (tokens.isEmpty) return const [];
     final match = buildFtsMatch(tokens);
     final orderBy = newestFirst ? 'i.taken_at DESC' : 'bm25(images_fts)';
     final rows = await customSelect(
-      'SELECT i.id, i.asset_id, i.title, i.body, i.taken_at, '
+      'SELECT i.id, i.asset_id, i.title, i.body, i.taken_at, i.source, '
+      'i.local_path, i.thumb_path, '
       "snippet(images_fts, 0, char(1), char(2), '…', 12) AS snip "
       'FROM images_fts JOIN images i ON i.id = images_fts.image_id '
       "WHERE images_fts MATCH ? AND i.status = 'done' "
       'ORDER BY $orderBy LIMIT 100',
       variables: [Variable.withString(match)],
     ).get();
-    return [
-      for (final r in rows)
-        SearchHit(
-          id: r.read<int>('id'),
-          assetId: r.read<String>('asset_id'),
-          title: r.read<String>('title'),
-          text: r.read<String>('body'),
-          snippet: r.read<String>('snip'),
-          takenAt: DateTime.fromMillisecondsSinceEpoch(r.read<int>('taken_at')),
-        ),
-    ];
+    return [for (final r in rows) _hitFromRow(r, r.read<String>('snip'))];
+  }
+
+  Future<List<SearchHit>> listIndexed({int limit = 300}) async {
+    final rows = await customSelect(
+      'SELECT i.id, i.asset_id, i.title, i.body, i.taken_at, i.source, '
+      'i.local_path, i.thumb_path '
+      "FROM images i WHERE i.status = 'done' ORDER BY i.taken_at DESC LIMIT ?",
+      variables: [Variable.withInt(limit)],
+    ).get();
+    return [for (final r in rows) _hitFromRow(r, '')];
   }
 }

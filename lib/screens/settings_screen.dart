@@ -144,16 +144,18 @@ class SettingsScreen extends StatelessWidget {
                               );
                             },
                           ),
-                          Divider(height: 1, thickness: 1, color: p.border),
-                          _SettingsRow(
-                            title: 'Share debug log',
-                            subtitle: DebugLog.filePath ?? 'Log not ready yet',
-                            trailing: Text(
-                              '›',
-                              style: TextStyle(fontSize: 20, color: p.muted),
+                          if (kDevBuild) ...[
+                            Divider(height: 1, thickness: 1, color: p.border),
+                            _SettingsRow(
+                              title: 'Share debug log',
+                              subtitle: DebugLog.filePath ?? 'Log not ready yet',
+                              trailing: Text(
+                                '›',
+                                style: TextStyle(fontSize: 20, color: p.muted),
+                              ),
+                              onTap: () => _shareDebugLog(context),
                             ),
-                            onTap: () => _shareDebugLog(context),
-                          ),
+                          ],
                           Divider(height: 1, thickness: 1, color: p.border),
                           const _SettingsRow(
                             title: 'Version',

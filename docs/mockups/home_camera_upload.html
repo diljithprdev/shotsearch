@@ -1,0 +1,174 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  @font-face { font-family: 'SG'; src: url('../../assets/fonts/SchibstedGrotesk-400.ttf'); font-weight: 400; }
+  @font-face { font-family: 'SG'; src: url('../../assets/fonts/SchibstedGrotesk-500.ttf'); font-weight: 500; }
+  @font-face { font-family: 'SG'; src: url('../../assets/fonts/SchibstedGrotesk-700.ttf'); font-weight: 700; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E7E5DF; font-family: 'SG', sans-serif; padding: 36px 40px 40px; display: flex; gap: 44px; align-items: flex-start; }
+  .col { display: flex; flex-direction: column; gap: 12px; }
+  .label { font-size: 13px; font-weight: 500; color: #6B6A68; padding-left: 4px; }
+  .phone { width: 390px; height: 844px; padding: 44px 20px 28px; display: flex; flex-direction: column; gap: 16px; border-radius: 28px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.14); }
+  .light { background: #F6F8F6; color: #10201B; }
+  .dark  { background: #0E1513; color: #E8EFEC; }
+
+  .header { display: flex; align-items: center; gap: 8px; height: 48px; }
+  .header h1 { margin: 0; flex: 1; font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+  .iconbtn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; }
+
+  .search { height: 54px; flex: none; border-radius: 16px; display: flex; align-items: center; gap: 10px; padding: 0 6px 0 16px; font-size: 16px; font-weight: 500; }
+  .light .search { background: #FFFFFF; border: 1.5px solid #DCE4E0; }
+  .dark .search { background: #17211E; border: 1.5px solid #2A3833; color: #E8EFEC; }
+  .search.filled { border-color: #0E5A48; }
+  .dark .search.filled { border-color: #7FD6BC; }
+  .search .ph { flex: 1; }
+  .light .search .ph { color: #51615B; }
+  .dark .search .ph { color: #A3B4AD; }
+
+  /* ── new action row ── */
+  .actions { display: flex; gap: 10px; flex: none; }
+  .action { flex: 1; height: 64px; border-radius: 14px; display: flex; align-items: center; gap: 12px; padding: 0 12px; }
+  .light .action { background: #FFFFFF; border: 1px solid #DCE4E0; }
+  .dark .action { background: #17211E; border: 1px solid #2A3833; }
+  .action .tile { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .light .action .tile { background: #E5EFEB; }
+  .dark .action .tile { background: #1E2D28; }
+  .action .t1 { font-size: 14px; font-weight: 700; line-height: 1.2; }
+  .action .t2 { font-size: 12px; line-height: 1.3; margin-top: 2px; }
+  .light .action .t2 { color: #51615B; }
+  .dark .action .t2 { color: #A3B4AD; }
+
+  .content { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .center { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 12px; }
+  .center h2 { margin: 0; font-size: 22px; font-weight: 700; }
+  .center p { margin: 0; max-width: 290px; font-size: 15px; line-height: 1.45; }
+  .light .center p { color: #51615B; }
+  .dark .center p { color: #A3B4AD; }
+  .chips { display: flex; gap: 8px; margin-top: 8px; }
+  .chip { height: 44px; padding: 0 16px; border-radius: 12px; display: flex; align-items: center; font-size: 14px; font-weight: 500; }
+  .light .chip { background: #FFFFFF; border: 1px solid #DCE4E0; color: #10201B; }
+  .dark .chip { background: #17211E; border: 1px solid #2A3833; color: #E8EFEC; }
+
+  .resbar { display: flex; align-items: center; gap: 8px; }
+  .resbar .count { flex: 1; font-size: 13px; }
+  .light .resbar .count { color: #51615B; }
+  .dark .resbar .count { color: #A3B4AD; }
+  .sort { height: 44px; padding: 0 14px; border-radius: 12px; font-size: 13px; font-weight: 500; display: flex; align-items: center; }
+  .light .sort { border: 1px solid #DCE4E0; color: #10201B; }
+  .dark .sort { border: 1px solid #2A3833; color: #E8EFEC; }
+  .light .sort.sel { background: #E5EFEB; font-weight: 700; }
+  .dark .sort.sel { background: #1E2D28; font-weight: 700; }
+
+  .row { display: flex; gap: 14px; padding: 12px 0; align-items: flex-start; }
+  .light .row { border-bottom: 1px solid #DCE4E0; }
+  .dark .row { border-bottom: 1px solid #2A3833; }
+  .thumb { width: 60px; height: 80px; flex: none; border-radius: 8px; padding: 9px 8px; display: flex; flex-direction: column; gap: 5px; }
+  .light .thumb { background: #FFFFFF; border: 1px solid #DCE4E0; }
+  .dark .thumb { background: #17211E; border: 1px solid #2A3833; }
+  .ln { height: 3px; width: 42px; }
+  .light .ln { background: #C5CFCB; }
+  .dark .ln { background: #2A3833; }
+  .ln.y { background: #FFE24A; }
+  .rtitle { font-weight: 700; font-size: 15px; }
+  .rsnip { font-size: 14px; margin: 2px 0 4px; line-height: 1.45; }
+  .rdate { font-size: 12px; }
+  .light .rdate { color: #51615B; }
+  .dark .rdate { color: #A3B4AD; }
+  mark { background: #FFE24A; color: #10201B; padding: 0 2px; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- LIGHT: ready state -->
+<div class="col">
+  <div class="label">Light — home, ready state</div>
+  <div class="phone light">
+    <div class="header">
+      <h1>Shotsearch</h1>
+      <div class="iconbtn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10201B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4"/></svg>
+      </div>
+    </div>
+    <div class="search">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#51615B" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l4 4"/></svg>
+      <span class="ph">Search words in your screenshots</span>
+    </div>
+    <div class="actions">
+      <div class="action">
+        <div class="tile">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0E5A48" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2.2h7L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.2" r="3.2"/></svg>
+        </div>
+        <div><div class="t1">Camera</div><div class="t2">Take a photo</div></div>
+      </div>
+      <div class="action">
+        <div class="tile">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0E5A48" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V5M8 9l4-4 4 4M5 19h14"/></svg>
+        </div>
+        <div><div class="t1">Upload</div><div class="t2">Pick a file</div></div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="center">
+        <h2>What do you remember?</h2>
+        <p>A shop name, an amount, an order number. 210 screenshots are ready.</p>
+        <div class="chips"><div class="chip">invoice</div><div class="chip">OTP</div><div class="chip">ticket</div><div class="chip">wifi</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- DARK: results -->
+<div class="col">
+  <div class="label">Dark — home, results state</div>
+  <div class="phone dark">
+    <div class="header">
+      <h1>Shotsearch</h1>
+      <div class="iconbtn">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8EFEC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 5v4M6 15v4"/></svg>
+      </div>
+    </div>
+    <div class="search filled">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#A3B4AD" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l4 4"/></svg>
+      <span class="ph" style="color:#E8EFEC">total</span>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#E8EFEC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="margin-right:11px"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </div>
+    <div class="actions">
+      <div class="action">
+        <div class="tile">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7FD6BC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.5-2.2h7L17 8h3a1 1 0 011 1v9a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.2" r="3.2"/></svg>
+        </div>
+        <div><div class="t1">Camera</div><div class="t2">Take a photo</div></div>
+      </div>
+      <div class="action">
+        <div class="tile">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7FD6BC" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15.5V5M8 9l4-4 4 4M5 19h14"/></svg>
+        </div>
+        <div><div class="t1">Upload</div><div class="t2">Pick a file</div></div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="resbar">
+        <span class="count">5 matches</span>
+        <div class="sort sel">Relevance</div>
+        <div class="sort">Newest</div>
+      </div>
+      <div class="row">
+        <div class="thumb"><div class="ln" style="width:70%"></div><div class="ln" style="width:90%"></div><div class="ln y" style="width:55%"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:40%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:60%"></div></div>
+        <div><div class="rtitle">Electricity bill, KSEB</div><div class="rsnip">Consumer no. 115… <mark>Total</mark> payable ₹1,248 due 24 Dec</div><div class="rdate">12 Dec 2026</div></div>
+      </div>
+      <div class="row">
+        <div class="thumb"><div class="ln" style="width:70%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:55%"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:40%"></div><div class="ln y" style="width:85%"></div><div class="ln" style="width:60%"></div></div>
+        <div><div class="rtitle">More Supermarket</div><div class="rsnip">Rice 5 kg 320.00 … <mark>Total</mark> ₹862.50 paid by UPI</div><div class="rdate">8 Dec 2026</div></div>
+      </div>
+      <div class="row">
+        <div class="thumb"><div class="ln" style="width:70%"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:55%"></div><div class="ln y" style="width:80%"></div><div class="ln" style="width:40%"></div><div class="ln" style="width:85%"></div><div class="ln" style="width:60%"></div></div>
+        <div><div class="rtitle">Order confirmed</div><div class="rsnip">USB-C cable × 2 … order <mark>total</mark> ₹598</div><div class="rdate">29 Nov 2026</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

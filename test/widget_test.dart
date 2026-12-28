@@ -57,6 +57,7 @@ void main() {
       ..permissionGranted = true
       ..indexedCount = 2
       ..totalCount = 2;
+    await state.refreshIndexed();
     addTearDown(state.dispose);
 
     await tester.pumpWidget(
@@ -68,7 +69,10 @@ void main() {
         ),
       ),
     );
-    expect(find.textContaining('screenshots are ready'), findsOneWidget);
+    expect(find.text('Your screenshots'), findsOneWidget);
+    expect(find.text('2 indexed'), findsOneWidget);
+    expect(find.text('Camera'), findsOneWidget);
+    expect(find.text('Upload'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'total');
     await tester.pump(const Duration(milliseconds: 250));

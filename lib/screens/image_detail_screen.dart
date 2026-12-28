@@ -49,7 +49,7 @@ class ImageDetailScreen extends StatelessWidget {
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: FutureBuilder<String?>(
-                  future: state.filePath(item.assetId),
+                  future: state.filePathFor(item),
                   builder: (context, snapshot) {
                     final path = snapshot.data;
                     if (path == null) {

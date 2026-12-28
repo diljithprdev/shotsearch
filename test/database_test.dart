@@ -1,5 +1,10 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:shotsearch/data/app_database.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 void main() {
   late AppDatabase db;
@@ -101,5 +106,97 @@ void main() {
     final counts = await db.getCounts();
     expect(counts.done, 0);
     expect(await db.search('total'), isEmpty);
+  });
+
+  test('imported images are listed newest first with their paths', () async {
+    await seed();
+    await db.saveIndexed(
+      assetId: 'import-1',
+      title: 'Boarding pass',
+      text: 'Boarding pass gate 12',
+      takenAt: DateTime(2027, 1, 1).millisecondsSinceEpoch,
+      modifiedAt: 1,
+      source: 'import',
+      localPath: '/data/imports/import-1.jpg',
+      thumbPath: '/data/thumbs/import-1.png',
+    );
+    final items = await db.listIndexed();
+    expect(items.first.assetId, 'import-1');
+    expect(items.first.source, 'import');
+    expect(items.first.localPath, '/data/imports/import-1.jpg');
+    expect(items.first.thumbPath, '/data/thumbs/import-1.png');
+    expect(items.length, 7);
+    expect((await db.search('boarding')).single.assetId, 'import-1');
+  });
+
+  test('clearGallery keeps imported images, counts report them separately', () async {
+    await seed();
+    await db.saveIndexed(
+      assetId: 'import-1',
+      title: 'Boarding pass',
+      text: 'Boarding pass gate 12',
+      takenAt: DateTime(2027, 1, 1).millisecondsSinceEpoch,
+      modifiedAt: 1,
+      source: 'import',
+      localPath: '/data/imports/import-1.jpg',
+    );
+    final before = await db.getCounts();
+    expect(before.done, 7);
+    expect(before.imported, 1);
+
+    await db.clearGallery();
+    final after = await db.getCounts();
+    expect(after.done, 1);
+    expect(after.imported, 1);
+    expect(await db.search('total'), isEmpty);
+    expect((await db.search('boarding')).single.assetId, 'import-1');
+    final assets = await db.getIndexedAssets();
+    expect(assets, isEmpty);
+  });
+
+  test('migrates a v1 database without losing indexed rows', () async {
+    final dir = await Directory.systemTemp.createTemp('shotsearch_mig');
+    final file = p.join(dir.path, 'old.db');
+    final raw = sqlite3.open(file);
+    raw.execute('''
+      CREATE TABLE images (
+        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        asset_id TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '',
+        taken_at INTEGER NOT NULL,
+        modified_at INTEGER NOT NULL,
+        width INTEGER NOT NULL DEFAULT 0,
+        height INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL,
+        indexed_at INTEGER
+      )
+    ''');
+    raw.execute(
+      'CREATE TABLE meta_entries (key TEXT NOT NULL PRIMARY KEY, value TEXT NOT NULL)',
+    );
+    raw.execute(
+      "CREATE VIRTUAL TABLE images_fts USING fts5(text, image_id UNINDEXED, "
+      "tokenize='unicode61 remove_diacritics 2')",
+    );
+    raw.execute(
+      "INSERT INTO images(asset_id, title, body, taken_at, modified_at, status) "
+      "VALUES ('a1', 'Old receipt', 'Old receipt total 500', 1, 1, 'done')",
+    );
+    raw.execute(
+      "INSERT INTO images_fts(text, image_id) VALUES ('Old receipt total 500', 1)",
+    );
+    raw.execute('PRAGMA user_version = 1');
+    raw.close();
+
+    final upgraded = AppDatabase(NativeDatabase(File(file)));
+    final hits = await upgraded.search('total');
+    expect(hits.single.assetId, 'a1');
+    expect(hits.single.source, 'gallery');
+    final items = await upgraded.listIndexed();
+    expect(items.single.assetId, 'a1');
+    expect((await upgraded.getCounts()).done, 1);
+    await upgraded.close();
+    await dir.delete(recursive: true);
   });
 }

@@ -1,14 +1,20 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:file_picker/file_picker.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/app_database.dart';
 import '../debug_log.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
+import '../widgets/home_actions.dart';
 import '../widgets/progress_bar.dart';
 import '../widgets/result_row.dart';
+import '../widgets/screenshot_tile.dart';
 import '../widgets/search_field.dart';
+import 'image_detail_screen.dart';
 import 'settings_screen.dart';
 
 enum SortMode { relevance, newest }
@@ -86,6 +92,85 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  void _openDetail(SearchHit item) {
+    DebugLog.info('ui', 'open detail ${item.assetId}');
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ImageDetailScreen(item: item, query: _query.trim()),
+      ),
+    );
+  }
+
+  Future<void> _takePhoto() async {
+    DebugLog.info('ui', 'camera tapped');
+    try {
+      final shot = await ImagePicker().pickImage(source: ImageSource.camera);
+      if (shot == null) {
+        DebugLog.info('ui', 'camera cancelled');
+        return;
+      }
+      final bytes = await shot.readAsBytes();
+      final dot = shot.name.lastIndexOf('.');
+      final ext = dot >= 0 ? shot.name.substring(dot + 1) : 'jpg';
+      await _import(bytes, ext, 'camera');
+    } catch (e, s) {
+      DebugLog.error('ui', 'camera failed', e, s);
+      _showSnack('Could not open the camera');
+    }
+  }
+
+  Future<void> _pickFile() async {
+    DebugLog.info('ui', 'upload tapped');
+    try {
+      final file = await FilePicker.pickFile(type: FileType.image);
+      if (file == null) {
+        DebugLog.info('ui', 'upload cancelled');
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      await _import(bytes, file.extension ?? 'jpg', 'upload');
+    } catch (e, s) {
+      DebugLog.error('ui', 'upload failed', e, s);
+      _showSnack('Could not open that file');
+    }
+  }
+
+  Future<void> _import(Uint8List bytes, String extension, String kind) async {
+    DebugLog.info('ui', '$kind picked bytes=${bytes.length} ext=$extension');
+    final state = AppScope.of(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    unawaited(
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const _ReadingDialog(),
+      ),
+    );
+    final hit = await state.importImage(bytes, extension: extension);
+    if (navigator.mounted) navigator.pop();
+    if (hit == null) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Couldn't read that image")),
+      );
+      return;
+    }
+    DebugLog.info('ui', 'imported ${hit.assetId} opening detail');
+    if (!mounted) return;
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => ImageDetailScreen(item: hit, query: ''),
+      ),
+    );
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -129,17 +214,86 @@ class _SearchScreenState extends State<SearchScreen> {
               const SizedBox(height: 16),
               SearchField(controller: _controller, onChanged: _onChanged),
               const SizedBox(height: 16),
+              HomeActions(onCamera: _takePhoto, onUpload: _pickFile),
+              const SizedBox(height: 16),
               Expanded(
                 child: !hasQuery
-                    ? (state.indexing
-                          ? _indexingBody(context, p)
-                          : _emptyBody(context, state, p))
+                    ? _homeBody(context, state, p)
                     : _resultsArea(context, state, p),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _homeBody(BuildContext context, AppState state, AppPalette p) {
+    final items = state.indexedItems;
+    if (!state.indexing && items.isEmpty) {
+      return _emptyBody(context, p);
+    }
+    final skeletonCount = state.indexing
+        ? (state.pendingCount < 6 ? state.pendingCount : 6)
+        : 0;
+    final meta = state.indexing
+        ? '${state.indexedCount} of ${state.totalCount} ready'
+        : '${items.length} indexed';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (state.indexing) ...[
+          const _IndexingBanner(),
+          const SizedBox(height: 16),
+        ],
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Your screenshots',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: p.ink,
+                ),
+              ),
+            ),
+            Text(meta, style: TextStyle(fontSize: 13, color: p.muted)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final word in const ['invoice', 'OTP', 'ticket', 'wifi'])
+              _SuggestionChip(label: word, onTap: () => _setQuery(word)),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Expanded(
+          child: GridView.builder(
+            padding: EdgeInsets.zero,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 10,
+              mainAxisSpacing: 10,
+              childAspectRatio: 110 / 140,
+            ),
+            itemCount: items.length + skeletonCount,
+            itemBuilder: (context, i) {
+              if (i < items.length) {
+                final item = items[i];
+                return ScreenshotTile(
+                  item: item,
+                  onTap: () => _openDetail(item),
+                );
+              }
+              return const _SkeletonTile();
+            },
+          ),
+        ),
+      ],
     );
   }
 
@@ -159,45 +313,12 @@ class _SearchScreenState extends State<SearchScreen> {
     return _noResultsBody(context, p);
   }
 
-  Widget _indexingBody(BuildContext context, AppPalette p) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _IndexingBanner(),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                'Reading your screenshots',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: p.ink,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 290),
-                child: Text(
-                  'Text is read on this phone, newest first.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, height: 1.45, color: p.muted),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _emptyBody(BuildContext context, AppState state, AppPalette p) {
+  Widget _emptyBody(BuildContext context, AppPalette p) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Text(
-          'What do you remember?',
+          'No screenshots yet',
           style: TextStyle(
             fontSize: 22,
             fontWeight: FontWeight.w700,
@@ -208,10 +329,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 290),
           child: Text(
-            state.totalCount == 0
-                ? 'No screenshots found yet. Take one and come back.'
-                : 'A shop name, an amount, an order number. '
-                      '${state.indexedCount} screenshots are ready.',
+            'Take a photo or upload an image to start searching by the words inside it.',
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 15, height: 1.45, color: p.muted),
           ),
@@ -317,6 +435,65 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _SkeletonTile extends StatelessWidget {
+  const _SkeletonTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: p.border),
+      ),
+      alignment: Alignment.center,
+      child: SizedBox(
+        width: 16,
+        height: 16,
+        child: CircularProgressIndicator(strokeWidth: 2, color: p.primary),
+      ),
+    );
+  }
+}
+
+class _ReadingDialog extends StatelessWidget {
+  const _ReadingDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = AppPalette.of(context);
+    return Dialog(
+      backgroundColor: p.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.4,
+                color: p.primary,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Text(
+              'Reading text…',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: p.ink,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
