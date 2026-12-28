@@ -60,9 +60,20 @@ class _SearchScreenState extends State<SearchScreen> {
       selection: TextSelection.collapsed(offset: value.length),
     );
     _onChanged(value);
+    _debounce?.cancel();
+    _debounce = Timer(
+      const Duration(milliseconds: 200),
+      () => _runSearch(commit: true),
+    );
   }
 
-  Future<void> _runSearch() async {
+  void _onSubmitted(String value) {
+    DebugLog.info('ui', 'search submitted: "$value"');
+    _debounce?.cancel();
+    _runSearch(commit: true);
+  }
+
+  Future<void> _runSearch({bool commit = false}) async {
     final q = _query.trim();
     if (q.isEmpty) return;
     final state = AppScope.of(context);
@@ -76,6 +87,15 @@ class _SearchScreenState extends State<SearchScreen> {
       _results = results;
       _searched = true;
     });
+    if (commit && results.isNotEmpty) {
+      await state.commitSearch(q);
+    }
+  }
+
+  void _commitCurrentQuery() {
+    final q = _query.trim();
+    if (q.length < 2 || _results.isEmpty) return;
+    unawaited(AppScope.of(context).commitSearch(q));
   }
 
   void _setSort(SortMode mode) {
@@ -212,7 +232,11 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              SearchField(controller: _controller, onChanged: _onChanged),
+              SearchField(
+                controller: _controller,
+                onChanged: _onChanged,
+                onSubmitted: _onSubmitted,
+              ),
               const SizedBox(height: 16),
               HomeActions(onCamera: _takePhoto, onUpload: _pickFile),
               const SizedBox(height: 16),
@@ -435,6 +459,7 @@ class _SearchScreenState extends State<SearchScreen> {
               item: _results[i],
               query: _query,
               highlightLine: const [2, 5, 3, 4, 1, 2, 6, 0, 3][i % 9],
+              onOpen: _commitCurrentQuery,
             ),
           ),
         ),

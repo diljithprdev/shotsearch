@@ -75,6 +75,28 @@ void main() {
     expect(find.text('Upload'), findsOneWidget);
     expect(find.text('total'), findsOneWidget);
     expect(find.text('wifi'), findsNothing);
+    expect(state.suggestions.first, 'total');
+
+    // Typing (debounced search) must not create history entries.
+    await tester.enterText(find.byType(TextField), 'bil');
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    expect(find.text('1 match'), findsOneWidget);
+    expect(state.suggestions, isNot(contains('bil')));
+    expect(state.suggestions.first, 'total');
+
+    // Submitting the search commits it to history.
+    await tester.enterText(find.byType(TextField), 'bill');
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(state.suggestions.first, 'bill');
+    expect(state.suggestions, isNot(contains('bil')));
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('bill'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), 'total');
     await tester.pump(const Duration(milliseconds: 250));

@@ -323,16 +323,31 @@ class AppState extends ChangeNotifier {
         'search',
         'query="$query" newest=$newestFirst hits=${hits.length} ms=${watch.elapsedMilliseconds}',
       );
-      if (query.trim().length >= 2 && hits.isNotEmpty) {
-        await db.recordSearch(query);
-        suggestions = await db.suggestions();
-        DebugLog.info('search', 'suggestions=${suggestions.join(",")}');
-        _notify();
-      }
       return hits;
     } catch (e, s) {
       DebugLog.error('search', 'query="$query" failed', e, s);
       return const [];
+    }
+  }
+
+  Future<void> commitSearch(String query) async {
+    final clean = query.trim();
+    if (clean.length < 2) return;
+    try {
+      final hits = await db.search(clean);
+      if (hits.isEmpty) {
+        DebugLog.info('search', 'commit skipped (no hits): "$clean"');
+        return;
+      }
+      await db.recordSearch(clean);
+      suggestions = await db.suggestions();
+      DebugLog.info(
+        'search',
+        'commit="$clean" suggestions=${suggestions.join(",")}',
+      );
+      _notify();
+    } catch (e, s) {
+      DebugLog.error('search', 'commit "$clean" failed', e, s);
     }
   }
 

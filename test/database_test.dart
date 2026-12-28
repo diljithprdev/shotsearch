@@ -166,6 +166,34 @@ void main() {
     }
   });
 
+  test('content suggestions drop single-image noise and non-letter tokens', () async {
+    await seed();
+    await db.saveIndexed(
+      assetId: 'noise',
+      title: 'Notes',
+      text: 'oadd oadd qwxz abc123',
+      takenAt: DateTime(2027, 2, 1).millisecondsSinceEpoch,
+      modifiedAt: 1,
+    );
+    final suggestions = await db.suggestions();
+    expect(suggestions, contains('total'));
+    expect(suggestions, isNot(contains('oadd')));
+    expect(suggestions, isNot(contains('qwxz')));
+    expect(suggestions, isNot(contains('abc123')));
+  });
+
+  test('single-image words are used only for tiny libraries', () async {
+    await db.saveIndexed(
+      assetId: 'only',
+      title: 'Solo',
+      text: 'boarding pass gate',
+      takenAt: 1,
+      modifiedAt: 1,
+    );
+    final suggestions = await db.suggestions();
+    expect(suggestions, containsAll(['boarding', 'pass', 'gate']));
+  });
+
   test('search history is recorded and ranked ahead of content terms', () async {
     await seed();
     await db.recordSearch('  Invoice  ');

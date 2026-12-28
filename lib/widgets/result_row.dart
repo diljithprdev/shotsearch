@@ -16,11 +16,13 @@ class ResultRow extends StatelessWidget {
     required this.item,
     required this.query,
     required this.highlightLine,
+    this.onOpen,
   });
 
   final SearchHit item;
   final String query;
   final int highlightLine;
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +31,7 @@ class ResultRow extends StatelessWidget {
     return InkWell(
       onTap: () {
         DebugLog.info('ui', 'open detail ${item.assetId}');
+        onOpen?.call();
         Navigator.of(context).push(
           MaterialPageRoute<void>(
             builder: (_) => ImageDetailScreen(item: item, query: query),

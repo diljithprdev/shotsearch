@@ -151,7 +151,7 @@ void main() {
     expect(state.indexedItems.length, 2);
   });
 
-  test('suggestions follow indexed content and successful search history', () async {
+  test('suggestions follow indexed content and committed searches only', () async {
     await state.init();
     expect(state.suggestions, isEmpty);
     media.permission = true;
@@ -160,13 +160,16 @@ void main() {
     expect(state.suggestions, contains('total'));
     expect(state.suggestions, isNot(contains('wifi')));
 
-    expect((await state.search('super')), isNotEmpty);
+    expect(await state.search('super'), isNotEmpty);
+    expect(state.suggestions.first, isNot('super'));
+
+    await state.commitSearch('super');
     expect(state.suggestions.first, 'super');
 
-    expect(await state.search('zzzz'), isEmpty);
+    await state.commitSearch('zzzz');
     expect(state.suggestions.first, 'super');
 
-    await state.search('electricity');
+    await state.commitSearch('electricity');
     expect(state.suggestions.take(2).toList(), ['electricity', 'super']);
   });
 

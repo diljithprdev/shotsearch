@@ -365,18 +365,24 @@ class AppDatabase extends _$AppDatabase {
   Future<List<String>> topIndexedTerms({int limit = 8}) async {
     final rows = await customSelect(
       'SELECT term, doc, cnt FROM images_fts_vocab '
-      'WHERE doc > 0 ORDER BY doc DESC, cnt DESC LIMIT 160',
+      'WHERE doc > 0 ORDER BY doc DESC, cnt DESC LIMIT 200',
     ).get();
-    final terms = <String>[];
+    final wordsOnly = RegExp(r'^[\p{L}]+$', unicode: true);
+    final counts = await getCounts();
+    final allowSingle = counts.done < 3;
+    final shared = <String>[];
+    final single = <String>[];
     for (final r in rows) {
       final term = r.read<String>('term');
+      final doc = r.read<int>('doc');
       if (term.length < 3 || term.length > 20) continue;
       if (_stopwords.contains(term)) continue;
-      if (RegExp(r'^\d+$').hasMatch(term)) continue;
-      terms.add(term);
-      if (terms.length >= limit) break;
+      if (!wordsOnly.hasMatch(term)) continue;
+      final bucket = doc >= 2 ? shared : single;
+      if (!bucket.contains(term)) bucket.add(term);
     }
-    return terms;
+    final terms = [...shared, if (allowSingle) ...single];
+    return terms.take(limit).toList();
   }
 
   Future<List<String>> suggestions({int limit = 5}) async {
