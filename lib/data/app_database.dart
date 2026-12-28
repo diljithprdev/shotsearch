@@ -34,6 +34,28 @@ class MetaEntries extends Table {
   Set<Column> get primaryKey => {key};
 }
 
+class SearchHistory extends Table {
+  TextColumn get query => text()();
+  IntColumn get lastUsedAt => integer()();
+  IntColumn get useCount => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column> get primaryKey => {query};
+}
+
+const Set<String> _stopwords = {
+  'the', 'and', 'for', 'you', 'your', 'with', 'that', 'this', 'have', 'from',
+  'are', 'was', 'were', 'will', 'not', 'but', 'can', 'has', 'had', 'they',
+  'them', 'their', 'there', 'here', 'what', 'when', 'where', 'which', 'who',
+  'how', 'all', 'any', 'our', 'out', 'use', 'using', 'more', 'most', 'other',
+  'into', 'than', 'then', 'too', 'very', 'just', 'also', 'only', 'over',
+  'such', 'some', 'about', 'after', 'before', 'between', 'under', 'again',
+  'further', 'once', 'each', 'few', 'both', 'own', 'same',
+  'per', 'via', 'its', 'his', 'her', 'she', 'him', 'one', 'two', 'may',
+  'new', 'now', 'get', 'got', 'see', 'off', 'day', 'today', 'www', 'http',
+  'https', 'com', 'org', 'net',
+};
+
 class SearchHit {
   const SearchHit({
     required this.id,
@@ -79,7 +101,7 @@ class DbCounts {
   final int imported;
 }
 
-@DriftDatabase(tables: [ImageRecords, MetaEntries])
+@DriftDatabase(tables: [ImageRecords, MetaEntries, SearchHistory])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -89,7 +111,19 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
+
+  Future<void> _createSearchObjects() async {
+    await customStatement(
+      "CREATE VIRTUAL TABLE images_fts_vocab USING fts5vocab(images_fts, 'row')",
+    );
+    await customStatement(
+      'CREATE TABLE IF NOT EXISTS search_history ('
+      'query TEXT NOT NULL PRIMARY KEY, '
+      'last_used_at INTEGER NOT NULL, '
+      'use_count INTEGER NOT NULL DEFAULT 1)',
+    );
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -99,6 +133,7 @@ class AppDatabase extends _$AppDatabase {
         "CREATE VIRTUAL TABLE images_fts USING fts5("
         "text, image_id UNINDEXED, tokenize='unicode61 remove_diacritics 2')",
       );
+      await _createSearchObjects();
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -107,6 +142,9 @@ class AppDatabase extends _$AppDatabase {
         );
         await customStatement('ALTER TABLE images ADD COLUMN local_path TEXT');
         await customStatement('ALTER TABLE images ADD COLUMN thumb_path TEXT');
+      }
+      if (from < 3) {
+        await _createSearchObjects();
       }
     },
   );
@@ -293,5 +331,67 @@ class AppDatabase extends _$AppDatabase {
       variables: [Variable.withInt(limit)],
     ).get();
     return [for (final r in rows) _hitFromRow(r, '')];
+  }
+
+  Future<void> recordSearch(String query) async {
+    final clean = query.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    if (clean.length < 2 || clean.length > 60) return;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final existing = await (select(
+      searchHistory,
+    )..where((t) => t.query.equals(clean))).getSingleOrNull();
+    if (existing == null) {
+      await into(searchHistory).insert(
+        SearchHistoryCompanion.insert(query: clean, lastUsedAt: now),
+      );
+    } else {
+      await (update(searchHistory)..where((t) => t.query.equals(clean))).write(
+        SearchHistoryCompanion(
+          lastUsedAt: Value(now),
+          useCount: Value(existing.useCount + 1),
+        ),
+      );
+    }
+  }
+
+  Future<List<String>> recentSearches({int limit = 4}) async {
+    final rows = await (select(searchHistory)
+          ..orderBy([(t) => OrderingTerm.desc(t.lastUsedAt)])
+          ..limit(limit))
+        .get();
+    return [for (final r in rows) r.query];
+  }
+
+  Future<List<String>> topIndexedTerms({int limit = 8}) async {
+    final rows = await customSelect(
+      'SELECT term, doc, cnt FROM images_fts_vocab '
+      'WHERE doc > 0 ORDER BY doc DESC, cnt DESC LIMIT 160',
+    ).get();
+    final terms = <String>[];
+    for (final r in rows) {
+      final term = r.read<String>('term');
+      if (term.length < 3 || term.length > 20) continue;
+      if (_stopwords.contains(term)) continue;
+      if (RegExp(r'^\d+$').hasMatch(term)) continue;
+      terms.add(term);
+      if (terms.length >= limit) break;
+    }
+    return terms;
+  }
+
+  Future<List<String>> suggestions({int limit = 5}) async {
+    final result = <String>[];
+    final seen = <String>{};
+    for (final q in await recentSearches(limit: limit)) {
+      final clean = q.trim();
+      if (clean.length < 2) continue;
+      if (seen.add(clean.toLowerCase())) result.add(clean);
+      if (result.length >= limit) return result;
+    }
+    for (final term in await topIndexedTerms(limit: limit)) {
+      if (seen.add(term.toLowerCase())) result.add(term);
+      if (result.length >= limit) break;
+    }
+    return result;
   }
 }

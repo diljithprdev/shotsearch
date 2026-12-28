@@ -73,6 +73,8 @@ void main() {
     expect(find.text('2 indexed'), findsOneWidget);
     expect(find.text('Camera'), findsOneWidget);
     expect(find.text('Upload'), findsOneWidget);
+    expect(find.text('total'), findsOneWidget);
+    expect(find.text('wifi'), findsNothing);
 
     await tester.enterText(find.byType(TextField), 'total');
     await tester.pump(const Duration(milliseconds: 250));

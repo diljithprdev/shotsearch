@@ -151,6 +151,25 @@ void main() {
     expect(state.indexedItems.length, 2);
   });
 
+  test('suggestions follow indexed content and successful search history', () async {
+    await state.init();
+    expect(state.suggestions, isEmpty);
+    media.permission = true;
+    await state.grantPermission();
+    await state.waitForIdle();
+    expect(state.suggestions, contains('total'));
+    expect(state.suggestions, isNot(contains('wifi')));
+
+    expect((await state.search('super')), isNotEmpty);
+    expect(state.suggestions.first, 'super');
+
+    expect(await state.search('zzzz'), isEmpty);
+    expect(state.suggestions.first, 'super');
+
+    await state.search('electricity');
+    expect(state.suggestions.take(2).toList(), ['electricity', 'super']);
+  });
+
   test('imported thumbnail is read from its thumb file when present', () async {
     await grantAndFinish();
     final hit = await state.importImage(

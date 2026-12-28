@@ -231,7 +231,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget _homeBody(BuildContext context, AppState state, AppPalette p) {
     final items = state.indexedItems;
     if (!state.indexing && items.isEmpty) {
-      return _emptyBody(context, p);
+      return _emptyBody(context, state, p);
     }
     final skeletonCount = state.indexing
         ? (state.pendingCount < 6 ? state.pendingCount : 6)
@@ -261,15 +261,17 @@ class _SearchScreenState extends State<SearchScreen> {
             Text(meta, style: TextStyle(fontSize: 13, color: p.muted)),
           ],
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final word in const ['invoice', 'OTP', 'ticket', 'wifi'])
-              _SuggestionChip(label: word, onTap: () => _setQuery(word)),
-          ],
-        ),
+        if (state.suggestions.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final word in state.suggestions)
+                _SuggestionChip(label: word, onTap: () => _setQuery(word)),
+            ],
+          ),
+        ],
         const SizedBox(height: 14),
         Expanded(
           child: GridView.builder(
@@ -313,7 +315,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return _noResultsBody(context, p);
   }
 
-  Widget _emptyBody(BuildContext context, AppPalette p) {
+  Widget _emptyBody(BuildContext context, AppState state, AppPalette p) {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -334,16 +336,18 @@ class _SearchScreenState extends State<SearchScreen> {
             style: TextStyle(fontSize: 15, height: 1.45, color: p.muted),
           ),
         ),
-        const SizedBox(height: 20),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final word in const ['invoice', 'OTP', 'ticket', 'wifi'])
-              _SuggestionChip(label: word, onTap: () => _setQuery(word)),
-          ],
-        ),
+        if (state.suggestions.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final word in state.suggestions)
+                _SuggestionChip(label: word, onTap: () => _setQuery(word)),
+            ],
+          ),
+        ],
       ],
     );
   }

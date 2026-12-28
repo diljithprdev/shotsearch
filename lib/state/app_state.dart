@@ -41,6 +41,7 @@ class AppState extends ChangeNotifier {
   DateTime? lastScanAt;
   bool includeOtherAlbums = false;
   List<SearchHit> indexedItems = const [];
+  List<String> suggestions = const [];
 
   bool _scanning = false;
   bool _disposed = false;
@@ -90,8 +91,9 @@ class AppState extends ChangeNotifier {
   Future<void> refreshIndexed() async {
     try {
       indexedItems = await db.listIndexed();
+      suggestions = await db.suggestions();
     } catch (e, s) {
-      DebugLog.error('db', 'listIndexed failed', e, s);
+      DebugLog.error('db', 'refreshIndexed failed', e, s);
     }
     _notify();
   }
@@ -321,6 +323,12 @@ class AppState extends ChangeNotifier {
         'search',
         'query="$query" newest=$newestFirst hits=${hits.length} ms=${watch.elapsedMilliseconds}',
       );
+      if (query.trim().length >= 2 && hits.isNotEmpty) {
+        await db.recordSearch(query);
+        suggestions = await db.suggestions();
+        DebugLog.info('search', 'suggestions=${suggestions.join(",")}');
+        _notify();
+      }
       return hits;
     } catch (e, s) {
       DebugLog.error('search', 'query="$query" failed', e, s);

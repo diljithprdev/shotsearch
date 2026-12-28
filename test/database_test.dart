@@ -154,6 +154,31 @@ void main() {
     expect(assets, isEmpty);
   });
 
+  test('suggestions come from indexed content, without stopwords or bare numbers', () async {
+    await seed();
+    final suggestions = await db.suggestions();
+    expect(suggestions, isNotEmpty);
+    expect(suggestions, contains('total'));
+    expect(suggestions.length, lessThanOrEqualTo(5));
+    for (final word in suggestions) {
+      expect(word.length, greaterThanOrEqualTo(3));
+      expect(RegExp(r'^\d+$').hasMatch(word), isFalse);
+    }
+  });
+
+  test('search history is recorded and ranked ahead of content terms', () async {
+    await seed();
+    await db.recordSearch('  Invoice  ');
+    await db.recordSearch('invoice');
+    await db.recordSearch('Total');
+    expect(await db.recentSearches(), ['total', 'invoice']);
+    final suggestions = await db.suggestions();
+    expect(suggestions.take(2).toList(), ['total', 'invoice']);
+    expect(suggestions.toSet().length, suggestions.length);
+    await db.recordSearch('x');
+    expect(await db.recentSearches(), ['total', 'invoice']);
+  });
+
   test('migrates a v1 database without losing indexed rows', () async {
     final dir = await Directory.systemTemp.createTemp('shotsearch_mig');
     final file = p.join(dir.path, 'old.db');
@@ -196,6 +221,9 @@ void main() {
     final items = await upgraded.listIndexed();
     expect(items.single.assetId, 'a1');
     expect((await upgraded.getCounts()).done, 1);
+    expect(await upgraded.suggestions(), contains('total'));
+    await upgraded.recordSearch('receipt');
+    expect((await upgraded.suggestions()).first, 'receipt');
     await upgraded.close();
     await dir.delete(recursive: true);
   });
