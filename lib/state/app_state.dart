@@ -395,6 +395,21 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  Future<void> removeHistory(String query) async {
+    try {
+      await db.deleteSearch(query);
+      recentSearches = await db.recentSearches(limit: 8);
+      suggestions = await db.suggestions();
+      DebugLog.info(
+        'search',
+        'history removed="$query" suggestions=${suggestions.join(",")}',
+      );
+      _notify();
+    } catch (e, s) {
+      DebugLog.error('search', 'remove history "$query" failed', e, s);
+    }
+  }
+
   Future<Uint8List?> thumbnailFor(SearchHit item) =>
       _thumbFutures.putIfAbsent(item.assetId, () async {
         try {

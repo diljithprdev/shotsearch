@@ -207,6 +207,17 @@ void main() {
     expect(await db.recentSearches(), ['total', 'invoice']);
   });
 
+  test('deleting search history drops the entry from recent searches', () async {
+    await seed();
+    await db.recordSearch('Invoice');
+    await db.recordSearch('Total');
+    expect(await db.recentSearches(), ['total', 'invoice']);
+    await db.deleteSearch('  INVOICE ');
+    expect(await db.recentSearches(), ['total']);
+    expect(await db.recentSearches(limit: 8), isNot(contains('invoice')));
+    expect((await db.search('invoice')).single.assetId, 'a5');
+  });
+
   test('migrates a v1 database without losing indexed rows', () async {
     final dir = await Directory.systemTemp.createTemp('shotsearch_mig');
     final file = p.join(dir.path, 'old.db');

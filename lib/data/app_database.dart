@@ -354,6 +354,11 @@ class AppDatabase extends _$AppDatabase {
     }
   }
 
+  Future<void> deleteSearch(String query) async {
+    final clean = query.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+    await (delete(searchHistory)..where((t) => t.query.equals(clean))).go();
+  }
+
   Future<List<String>> recentSearches({int limit = 4}) async {
     final rows = await (select(searchHistory)
           ..orderBy([(t) => OrderingTerm.desc(t.lastUsedAt)])

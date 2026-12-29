@@ -252,6 +252,168 @@ class _SearchScreenState extends State<SearchScreen> {
     );
   }
 
+  List<String> _historyChips(AppState state) => state.recentSearches
+      .map((q) => q.trim())
+      .where((q) => q.length >= 2)
+      .take(5)
+      .toList();
+
+  List<String> _contentSuggestions(AppState state, List<String> history) {
+    final seen = {for (final q in history) q.toLowerCase()};
+    return state.suggestions
+        .where((w) => seen.add(w.toLowerCase()))
+        .toList();
+  }
+
+  Widget _suggestionsArea(
+    AppState state,
+    AppPalette p, {
+    WrapAlignment alignment = WrapAlignment.start,
+  }) {
+    final history = _historyChips(state);
+    final content = _contentSuggestions(state, history);
+    if (history.isEmpty) {
+      if (content.isEmpty) return const SizedBox.shrink();
+      return Wrap(
+        alignment: alignment,
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final word in content)
+            _SuggestionChip(label: word, onTap: () => _setQuery(word)),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Opacity(
+                opacity: 0.5,
+                child: Icon(Icons.history_rounded, size: 20, color: p.muted),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Wrap(
+                alignment: alignment,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final word in history)
+                    _SuggestionChip(
+                      label: word,
+                      onTap: () => _setQuery(word),
+                      onLongPress: () => _confirmRemoveHistory(word),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (content.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            alignment: alignment,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final word in content)
+                _SuggestionChip(label: word, onTap: () => _setQuery(word)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Future<void> _confirmRemoveHistory(String query) async {
+    if (!mounted) return;
+    final p = AppPalette.of(context);
+    final state = AppScope.of(context);
+    final remove = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: p.surface,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: p.border),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Remove from history?',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: p.ink,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '“$query” will be removed from your recent searches.',
+                style: TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 14,
+                  height: 1.45,
+                  color: p.muted,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    style: TextButton.styleFrom(
+                      foregroundColor: p.muted,
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      textStyle: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Text('Cancel'),
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    style: TextButton.styleFrom(
+                      foregroundColor: p.primary,
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      textStyle: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    child: const Text('Remove'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (remove == true) {
+      await state.removeHistory(query);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -349,14 +511,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
         if (state.suggestions.isNotEmpty) ...[
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final word in state.suggestions)
-                _SuggestionChip(label: word, onTap: () => _setQuery(word)),
-            ],
-          ),
+          _suggestionsArea(state, p),
         ],
         const SizedBox(height: 14),
         Expanded(
@@ -424,15 +579,7 @@ class _SearchScreenState extends State<SearchScreen> {
         ),
         if (state.suggestions.isNotEmpty) ...[
           const SizedBox(height: 20),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final word in state.suggestions)
-                _SuggestionChip(label: word, onTap: () => _setQuery(word)),
-            ],
-          ),
+          _suggestionsArea(state, p, alignment: WrapAlignment.center),
         ],
       ],
     );
@@ -679,10 +826,15 @@ class _SortChip extends StatelessWidget {
 }
 
 class _SuggestionChip extends StatelessWidget {
-  const _SuggestionChip({required this.label, required this.onTap});
+  const _SuggestionChip({
+    required this.label,
+    required this.onTap,
+    this.onLongPress,
+  });
 
   final String label;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -691,6 +843,7 @@ class _SuggestionChip extends StatelessWidget {
       height: 44,
       child: OutlinedButton(
         onPressed: onTap,
+        onLongPress: onLongPress,
         style: OutlinedButton.styleFrom(
           backgroundColor: p.surface,
           foregroundColor: p.ink,

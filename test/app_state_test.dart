@@ -225,6 +225,17 @@ void main() {
     expect(state.suggestions.take(2).toList(), ['electricity', 'super']);
   });
 
+  test('removeHistory updates recent searches and suggestions', () async {
+    await grantAndFinish();
+    await state.commitSearch('total');
+    await state.commitSearch('super');
+    expect(state.recentSearches.take(2).toList(), ['super', 'total']);
+    await state.removeHistory('super');
+    expect(state.recentSearches, ['total']);
+    expect(state.recentSearches, isNot(contains('super')));
+    expect(state.suggestions.first, 'total');
+  });
+
   test('imported thumbnail is read from its thumb file when present', () async {
     await grantAndFinish();
     final hit = await state.importImage(
