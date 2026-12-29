@@ -2,4 +2,13 @@
 <resources>
     <color name="ic_launcher_background">#0E5A48</color>
     <color name="launch_background">#F6F8F6</color>
+    <color name="widget_surface">#FFFFFF</color>
+    <color name="widget_inner">#E5EFEB</color>
+    <color name="widget_border">#DCE4E0</color>
+    <color name="widget_ink">#10201B</color>
+    <color name="widget_muted">#51615B</color>
+    <color name="widget_accent">#0E5A48</color>
+    <color name="widget_on_accent">#F6F8F6</color>
+    <color name="widget_highlight">#FFE24A</color>
+    <color name="widget_on_highlight">#10201B</color>
 </resources>

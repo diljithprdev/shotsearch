@@ -42,8 +42,8 @@ void main() {
         {
           'assetId': 'a1',
           'title': 'Electricity bill, KSEB',
+          'tag': 'Total',
           'takenAt': 1000,
-          'thumbPath': '/tmp/a1.png',
         },
       ],
     );
@@ -60,8 +60,8 @@ void main() {
     expect(recent.single, {
       'assetId': 'a1',
       'title': 'Electricity bill, KSEB',
+      'tag': 'Total',
       'takenAt': 1000,
-      'thumbPath': '/tmp/a1.png',
     });
 
     state.suggestions = List.generate(12, (i) => 'word$i');

@@ -79,23 +79,17 @@ object WidgetStore {
 data class WidgetRecent(
     val assetId: String,
     val title: String,
+    val tag: String,
     val takenAt: Long,
-    val thumbPath: String?,
 )
 
 class WidgetData(json: JSONObject?) {
-    val permissionGranted: Boolean = json?.optBoolean("permissionGranted", false) ?: false
-    val indexing: Boolean = json?.optBoolean("indexing", false) ?: false
-    val importing: Boolean = json?.optBoolean("importing", false) ?: false
-    val indexed: Int = json?.optInt("indexed", 0) ?: 0
-    val total: Int = json?.optInt("total", 0) ?: 0
-    val failed: Int = json?.optInt("failed", 0) ?: 0
-    val pending: Int = json?.optInt("pending", 0) ?: 0
     val suggestions: List<String> = json?.optJSONArray("suggestions")?.let { arr ->
         (0 until arr.length()).mapNotNull { i ->
             arr.optString(i).takeIf { it.isNotBlank() }
         }
     } ?: emptyList()
+
     val recent: List<WidgetRecent> = json?.optJSONArray("recent")?.let { arr ->
         (0 until arr.length()).mapNotNull { i ->
             val obj = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -103,18 +97,9 @@ class WidgetData(json: JSONObject?) {
             WidgetRecent(
                 assetId = assetId,
                 title = obj.optString("title"),
+                tag = obj.optString("tag"),
                 takenAt = obj.optLong("takenAt", 0L),
-                thumbPath = obj.optString("thumbPath").takeIf { it.isNotBlank() },
             )
         }
     } ?: emptyList()
-
-    val statusText: String
-        get() = when {
-            !permissionGranted -> "Tap to allow photos"
-            indexing && total > 0 -> "Indexing $indexed of $total"
-            indexed == 0 -> "No screenshots indexed yet"
-            pending > 0 -> "$indexed indexed \u00b7 $pending pending"
-            else -> "$indexed indexed"
-        }
 }

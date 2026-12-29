@@ -32,15 +32,48 @@
             </intent-filter>
         </activity>
         <receiver
-            android:name=".ShotsearchWidgetProvider"
+            android:name=".SearchBarWidgetProvider"
             android:exported="false"
-            android:label="Shotsearch">
+            android:label="@string/widget_search_bar_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/shotsearch_widget_info" />
+                android:resource="@xml/widget_search_bar_info" />
+        </receiver>
+        <receiver
+            android:name=".RecentWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_recent_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_recent_info" />
+        </receiver>
+        <receiver
+            android:name=".QuickFindsWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_quick_finds_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_finds_info" />
+        </receiver>
+        <receiver
+            android:name=".OneTapWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_one_tap_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_one_tap_info" />
         </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

@@ -32,7 +32,7 @@ class MainActivity : FlutterActivity() {
                         result.error("bad_args", "payload is required", null)
                     } else {
                         WidgetStore.save(applicationContext, payload)
-                        ShotsearchWidgetProvider.updateAll(applicationContext)
+                        WidgetRender.updateAll(applicationContext)
                         result.success(true)
                     }
                 }

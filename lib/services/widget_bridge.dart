@@ -3,9 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import '../data/app_database.dart';
 import '../debug_log.dart';
 import '../state/app_state.dart';
 
@@ -110,52 +109,40 @@ class WidgetBridge {
     AppState state,
   ) async {
     final items = state.indexedItems.take(maxRecent).toList();
-    final thumbs = <String, String>{};
-    if (!state.indexing) {
-      try {
-        final base = await getApplicationDocumentsDirectory();
-        final dir = Directory(p.join(base.path, 'widget_thumbs'));
-        if (!await dir.exists()) await dir.create(recursive: true);
-        final wanted = <String>{};
-        for (final item in items) {
-          final name = _thumbName(item.assetId);
-          wanted.add(name);
-          final file = File(p.join(dir.path, name));
-          if (!await file.exists()) {
-            final bytes = await state.thumbnailFor(item);
-            if (bytes != null) await file.writeAsBytes(bytes, flush: true);
-          }
-          if (await file.exists()) thumbs[item.assetId] = file.path;
-        }
-        await for (final entity in dir.list()) {
-          if (entity is File && !wanted.contains(p.basename(entity.path))) {
-            try {
-              await entity.delete();
-            } catch (_) {}
-          }
-        }
-      } catch (e, s) {
-        DebugLog.error('widget', 'thumbnail export failed', e, s);
-      }
-    }
     return [
       for (final item in items)
         {
           'assetId': item.assetId,
           'title': item.title,
+          'tag': _tagFor(item, state.suggestions),
           'takenAt': item.takenAt.millisecondsSinceEpoch,
-          'thumbPath': thumbs[item.assetId],
         },
     ];
   }
 
-  static String _thumbName(String assetId) {
-    final safe = assetId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
-    final short = safe.length > 40 ? safe.substring(0, 40) : safe;
-    var hash = 0;
-    for (final unit in assetId.codeUnits) {
-      hash = (hash * 31 + unit) & 0x7fffffff;
+  static String _tagFor(SearchHit item, List<String> suggestions) {
+    final lower = item.text.toLowerCase();
+    for (final raw in suggestions) {
+      final query = raw.trim();
+      if (query.length < 2) continue;
+      final pattern = RegExp(
+        '(^|[^a-z0-9])${RegExp.escape(query.toLowerCase())}([^a-z0-9]|\$)',
+      );
+      if (pattern.hasMatch(lower)) return _titleCase(query);
     }
-    return '${short}_$hash.png';
+    final title = item.title.trim();
+    if (title.isEmpty) return 'Screenshot';
+    final first = title.split(RegExp(r'\s+')).first;
+    final short = first.length > 14 ? first.substring(0, 14) : first;
+    return _titleCase(short);
   }
+
+  static String _titleCase(String value) {
+    if (value.isEmpty) return value;
+    if (value.length <= 3 && RegExp(r'^[A-Za-z]+$').hasMatch(value)) {
+      return value.toUpperCase();
+    }
+    return value[0].toUpperCase() + value.substring(1);
+  }
+
 }

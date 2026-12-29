@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="shotsearch_widget_description">Search your screenshots from the home screen</string>
+    <string name="widget_search_bar_label">Search bar</string>
+    <string name="widget_search_bar_description">Search text in screenshots</string>
+    <string name="widget_recent_label">Recent screenshots</string>
+    <string name="widget_recent_description">Your latest indexed screenshots</string>
+    <string name="widget_quick_finds_label">Quick finds</string>
+    <string name="widget_quick_finds_description">Suggested words from your screenshots</string>
+    <string name="widget_one_tap_label">One tap</string>
+    <string name="widget_one_tap_description">Open Shotsearch search in one tap</string>
 </resources>
