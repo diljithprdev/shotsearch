@@ -24,25 +24,12 @@ There's no Play Store listing. Build it from source:
 
 ```sh
 flutter pub get
-flutter build apk --release --flavor prod --dart-define=DEV_BUILD=false
+flutter build apk --release --flavor prod
 ```
 
 The APK is written to `build/app/outputs/flutter-apk/app-prod-release.apk`.
 
 Requirements: Flutter 3.50 or newer (Dart 3.14+), Android SDK 36, JDK 17 or newer.
-
-There are two flavors:
-
-| Flavor | Label | Package | Notes |
-| --- | --- | --- | --- |
-| `prod` | Shotsearch | `com.shotsearch.shotsearch` | What users install |
-| `dev` | Shotsearch Dev | `com.shotsearch.shotsearch.dev` | Installs side by side, writes a debug log, adds "Share debug log" in Settings |
-
-Dev build:
-
-```sh
-flutter build apk --release --flavor dev --dart-define=DEV_BUILD=true
-```
 
 Note: release builds are currently signed with the debug key, which is fine for sideloading but should be replaced with a real signing key before publishing anywhere.
 
@@ -54,7 +41,6 @@ Note: release builds are currently signed with the debug key, which is fine for 
 - Suggestions come from committed searches (chip tap, keyboard search key, or opening a result) plus frequent words that appear in at least two indexed images.
 - Camera images use `image_picker`; picked files use `file_picker`. Both are copied into the app's private storage and kept across rescans.
 - A periodic `workmanager` task checks for new or removed screenshots in the background.
-- The dev build writes a rotating log to its app-specific external folder and shares it with `share_plus`. The prod build has no log code path.
 
 ## Privacy
 
@@ -73,7 +59,7 @@ lib/
   screens/             home/search, welcome, detail, status, settings, albums
   widgets/             shared UI pieces
 test/                  unit and widget tests with fakes
-android/               flavors, R8 rules, manifest tweaks
+android/               Gradle config, R8 rules, manifest tweaks
 ```
 
 Run the checks with:
