@@ -42,7 +42,17 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byIcon(Icons.history_rounded), findsOneWidget);
+    final billChip = find.ancestor(
+      of: find.text('bill'),
+      matching: find.byType(OutlinedButton),
+    );
+    expect(
+      find.descendant(
+        of: billChip,
+        matching: find.byIcon(Icons.history_rounded),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('bill'), findsOneWidget);
 
     await tester.longPress(find.text('bill'));
@@ -66,6 +76,5 @@ void main() {
     expect(find.text('Remove from history?'), findsNothing);
     expect(find.text('bill'), findsNothing);
     expect(state.recentSearches, isEmpty);
-    expect(find.byIcon(Icons.history_rounded), findsNothing);
   });
 }

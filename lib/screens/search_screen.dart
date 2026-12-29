@@ -168,9 +168,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _openSettings() {
     DebugLog.info('ui', 'open settings');
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-    );
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
   }
 
   void _openDetail(SearchHit item) {
@@ -247,9 +246,8 @@ class _SearchScreenState extends State<SearchScreen> {
 
   void _showSnack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   List<String> _historyChips(AppState state) => state.recentSearches
@@ -260,9 +258,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   List<String> _contentSuggestions(AppState state, List<String> history) {
     final seen = {for (final q in history) q.toLowerCase()};
-    return state.suggestions
-        .where((w) => seen.add(w.toLowerCase()))
-        .toList();
+    return state.suggestions.where((w) => seen.add(w.toLowerCase())).toList();
   }
 
   Widget _suggestionsArea(
@@ -280,39 +276,29 @@ class _SearchScreenState extends State<SearchScreen> {
         runSpacing: 8,
         children: [
           for (final word in content)
-            _SuggestionChip(label: word, onTap: () => _setQuery(word)),
+            _SuggestionChip(
+              label: word,
+              history: true,
+              onTap: () => _setQuery(word),
+            ),
         ],
       );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        Wrap(
+          alignment: alignment,
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Opacity(
-                opacity: 0.5,
-                child: Icon(Icons.history_rounded, size: 20, color: p.muted),
+            for (final word in history)
+              _SuggestionChip(
+                label: word,
+                history: true,
+                onTap: () => _setQuery(word),
+                onLongPress: () => _confirmRemoveHistory(word),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Wrap(
-                alignment: alignment,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final word in history)
-                    _SuggestionChip(
-                      label: word,
-                      onTap: () => _setQuery(word),
-                      onLongPress: () => _confirmRemoveHistory(word),
-                    ),
-                ],
-              ),
-            ),
           ],
         ),
         if (content.isNotEmpty) ...[
@@ -323,7 +309,11 @@ class _SearchScreenState extends State<SearchScreen> {
             runSpacing: 8,
             children: [
               for (final word in content)
-                _SuggestionChip(label: word, onTap: () => _setQuery(word)),
+                _SuggestionChip(
+                  label: word,
+                  history: true,
+                  onTap: () => _setQuery(word),
+                ),
             ],
           ),
         ],
@@ -830,11 +820,13 @@ class _SuggestionChip extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.onLongPress,
+    this.history = false,
   });
 
   final String label;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
+  final bool history;
 
   @override
   Widget build(BuildContext context) {
@@ -848,7 +840,7 @@ class _SuggestionChip extends StatelessWidget {
           backgroundColor: p.surface,
           foregroundColor: p.ink,
           side: BorderSide(color: p.border),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.only(left: history ? 12 : 16, right: 16),
           minimumSize: const Size(0, 44),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -859,7 +851,23 @@ class _SuggestionChip extends StatelessWidget {
             fontWeight: FontWeight.w500,
           ),
         ),
-        child: Text(label),
+        child: history
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Opacity(
+                    opacity: 0.5,
+                    child: Icon(
+                      Icons.history_rounded,
+                      size: 16,
+                      color: p.muted,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(label),
+                ],
+              )
+            : Text(label),
       ),
     );
   }
