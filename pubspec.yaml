@@ -73,6 +73,8 @@ flutter:
   assets:
     - assets/brand/logo_mark_light.png
     - assets/brand/logo_mark_dark.png
+    - assets/brand/logo_icon_light.png
+    - assets/brand/logo_icon_dark.png
 
   # Schibsted Grotesk (SIL Open Font License, see assets/fonts/OFL.txt),
   # bundled so the app stays fully offline.

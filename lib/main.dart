@@ -17,6 +17,8 @@ import 'services/ocr_service.dart';
 import 'services/widget_bridge.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
+import 'widgets/launch_motion.dart';
+import 'widgets/launch_splash.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,6 +42,7 @@ Future<void> main() async {
     'app',
     'starting Shotsearch $kAppVersion on ${Platform.operatingSystem} ${Platform.operatingSystemVersion}',
   );
+  await _warmLaunchAssets();
 
   final dir = await getApplicationDocumentsDirectory();
   final dbPath = p.join(dir.path, 'shotsearch.db');
@@ -54,6 +57,33 @@ Future<void> main() async {
   WidgetBridge.attach(state);
   unawaited(initBackgroundIndexing());
   runApp(ShotsearchApp(state: state));
+}
+
+Future<void> _warmLaunchAssets() async {
+  Future<void> warm(String name) {
+    final completer = Completer<void>();
+    final stream = AssetImage(name).resolve(ImageConfiguration.empty);
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (_, _) {
+        stream.removeListener(listener);
+        if (!completer.isCompleted) completer.complete();
+      },
+      onError: (_, _) {
+        stream.removeListener(listener);
+        if (!completer.isCompleted) completer.complete();
+      },
+    );
+    stream.addListener(listener);
+    return completer.future;
+  }
+
+  try {
+    await Future.wait([
+      warm('assets/brand/logo_icon_light.png'),
+      warm('assets/brand/logo_icon_dark.png'),
+    ]).timeout(const Duration(milliseconds: 500));
+  } catch (_) {}
 }
 
 class ShotsearchApp extends StatelessWidget {
@@ -77,14 +107,67 @@ class ShotsearchApp extends StatelessWidget {
   }
 }
 
-class _RootGate extends StatelessWidget {
+class _RootGate extends StatefulWidget {
   const _RootGate();
+
+  @override
+  State<_RootGate> createState() => _RootGateState();
+}
+
+class _RootGateState extends State<_RootGate>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: kLaunchTotalMs),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  LaunchMotion? _motion;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    _motion = LaunchMotion(controller: _controller, reduceMotion: reduce);
+    if (reduce) {
+      _controller.duration = const Duration(milliseconds: kLaunchReducedFadeMs);
+    }
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    return state.permissionGranted
-        ? const SearchScreen()
+    final motion = _motion!;
+    final screen = state.permissionGranted
+        ? SearchScreen(launch: motion)
         : const WelcomeScreen();
+    return AnimatedBuilder(
+      animation: _controller,
+      child: screen,
+      builder: (context, child) => Stack(
+        children: [
+          child!,
+          if (!_controller.isCompleted)
+            Positioned.fill(
+              child: AbsorbPointer(
+                child: LaunchSplash(
+                  key: const ValueKey('launch-splash'),
+                  motion: motion,
+                  flyToTitle: state.permissionGranted,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

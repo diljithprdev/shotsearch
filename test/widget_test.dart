@@ -19,7 +19,9 @@ void main() {
     );
     addTearDown(state.dispose);
     await tester.pumpWidget(ShotsearchApp(state: state));
+    await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('launch-splash')), findsNothing);
     expect(find.text('Find any screenshot by what it says'), findsOneWidget);
     expect(find.textContaining('never leave this phone'), findsOneWidget);
 
@@ -49,24 +51,18 @@ void main() {
       takenAt: DateTime(2026, 12, 8).millisecondsSinceEpoch,
       modifiedAt: 1,
     );
-    final state = AppState(
-      db: db,
-      media: FakeMediaSource(),
-      ocr: FakeOcrService({}),
-    )
-      ..permissionGranted = true
-      ..indexedCount = 2
-      ..totalCount = 2;
+    final state =
+        AppState(db: db, media: FakeMediaSource(), ocr: FakeOcrService({}))
+          ..permissionGranted = true
+          ..indexedCount = 2
+          ..totalCount = 2;
     await state.refreshIndexed();
     addTearDown(state.dispose);
 
     await tester.pumpWidget(
       AppScope(
         notifier: state,
-        child: MaterialApp(
-          theme: AppTheme.light(),
-          home: const SearchScreen(),
-        ),
+        child: MaterialApp(theme: AppTheme.light(), home: const SearchScreen()),
       ),
     );
     expect(find.text('Your screenshots'), findsOneWidget);

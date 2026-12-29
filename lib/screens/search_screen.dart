@@ -10,6 +10,7 @@ import '../debug_log.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/home_actions.dart';
+import '../widgets/launch_motion.dart';
 import '../widgets/progress_bar.dart';
 import '../widgets/result_row.dart';
 import '../widgets/screenshot_tile.dart';
@@ -20,7 +21,9 @@ import 'settings_screen.dart';
 enum SortMode { relevance, newest }
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  const SearchScreen({super.key, this.launch});
+
+  final LaunchMotion? launch;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -421,43 +424,74 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        'Shotsearch',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.6,
-                          color: p.ink,
-                        ),
+                      child: Builder(
+                        builder: (context) {
+                          final title = Text(
+                            'Shotsearch',
+                            key: widget.launch?.titleKey,
+                            style: TextStyle(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.6,
+                              color: p.ink,
+                            ),
+                          );
+                          final launch = widget.launch;
+                          if (launch == null) return title;
+                          return AnimatedBuilder(
+                            animation: launch.controller,
+                            builder: (context, child) => Opacity(
+                              opacity: launch.titleVisible ? 1 : 0,
+                              child: child,
+                            ),
+                            child: title,
+                          );
+                        },
                       ),
                     ),
-                    SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        tooltip: 'Settings',
-                        onPressed: _openSettings,
-                        icon: Icon(Icons.tune, size: 22, color: p.ink),
+                    LaunchReveal(
+                      motion: widget.launch,
+                      startMs: kLaunchRevealStartMs,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          tooltip: 'Settings',
+                          onPressed: _openSettings,
+                          icon: Icon(Icons.tune, size: 22, color: p.ink),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
-              SearchField(
-                controller: _controller,
-                focusNode: _focusNode,
-                onChanged: _onChanged,
-                onSubmitted: _onSubmitted,
+              LaunchReveal(
+                motion: widget.launch,
+                startMs: kLaunchRevealStartMs,
+                child: SearchField(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  onChanged: _onChanged,
+                  onSubmitted: _onSubmitted,
+                ),
               ),
               const SizedBox(height: 16),
-              HomeActions(onCamera: _takePhoto, onUpload: _pickFile),
+              LaunchReveal(
+                motion: widget.launch,
+                startMs: kLaunchRevealStartMs + 70,
+                child: HomeActions(onCamera: _takePhoto, onUpload: _pickFile),
+              ),
               const SizedBox(height: 16),
               Expanded(
-                child: !hasQuery
-                    ? _homeBody(context, state, p)
-                    : _resultsArea(context, state, p),
+                child: LaunchReveal(
+                  motion: widget.launch,
+                  startMs: kLaunchRevealStartMs + 140,
+                  child: !hasQuery
+                      ? _homeBody(context, state, p)
+                      : _resultsArea(context, state, p),
+                ),
               ),
             ],
           ),
