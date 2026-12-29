@@ -43,6 +43,8 @@ class AppState extends ChangeNotifier {
   Set<String>? selectedAlbumIds;
   List<SearchHit> indexedItems = const [];
   List<String> suggestions = const [];
+  List<String> recentSearches = const [];
+  Map<String, dynamic>? _widgetAction;
 
   bool _scanning = false;
   bool _disposed = false;
@@ -110,10 +112,22 @@ class AppState extends ChangeNotifier {
     try {
       indexedItems = await db.listIndexed();
       suggestions = await db.suggestions();
+      recentSearches = await db.recentSearches(limit: 8);
     } catch (e, s) {
       DebugLog.error('db', 'refreshIndexed failed', e, s);
     }
     _notify();
+  }
+
+  void setWidgetAction(Map<String, dynamic> action) {
+    _widgetAction = action;
+    _notify();
+  }
+
+  Map<String, dynamic>? takeWidgetAction() {
+    final action = _widgetAction;
+    _widgetAction = null;
+    return action;
   }
 
   Future<bool> grantPermission() async {
@@ -370,6 +384,7 @@ class AppState extends ChangeNotifier {
       }
       await db.recordSearch(clean);
       suggestions = await db.suggestions();
+      recentSearches = await db.recentSearches(limit: 8);
       DebugLog.info(
         'search',
         'commit="$clean" suggestions=${suggestions.join(",")}',

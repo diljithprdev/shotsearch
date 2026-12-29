@@ -14,6 +14,7 @@ import 'screens/search_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/media_source.dart';
 import 'services/ocr_service.dart';
+import 'services/widget_bridge.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
@@ -49,6 +50,8 @@ Future<void> main() async {
     ocr: MlKitOcrService(),
   );
   await state.init();
+  unawaited(WidgetBridge.init(state.setWidgetAction));
+  WidgetBridge.attach(state);
   unawaited(initBackgroundIndexing());
   runApp(ShotsearchApp(state: state));
 }

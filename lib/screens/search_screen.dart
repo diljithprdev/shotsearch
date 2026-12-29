@@ -28,6 +28,8 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+  AppState? _boundState;
   Timer? _debounce;
   String _query = '';
   SortMode _sort = SortMode.relevance;
@@ -36,10 +38,69 @@ class _SearchScreenState extends State<SearchScreen> {
   int _seq = 0;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final state = AppScope.of(context);
+    if (identical(state, _boundState)) return;
+    _boundState?.removeListener(_onStateChanged);
+    _boundState = state;
+    state.addListener(_onStateChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _handleWidgetAction());
+  }
+
+  @override
   void dispose() {
+    _boundState?.removeListener(_onStateChanged);
     _debounce?.cancel();
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) _handleWidgetAction();
+  }
+
+  void _handleWidgetAction() {
+    final state = _boundState;
+    if (state == null || !mounted) return;
+    final action = state.takeWidgetAction();
+    if (action == null) return;
+    final kind = action['action'] as String? ?? 'open';
+    final query = (action['query'] as String?)?.trim() ?? '';
+    final assetId = action['assetId'] as String?;
+    DebugLog.info('ui', 'widget action=$kind query="$query" assetId=$assetId');
+    switch (kind) {
+      case 'search':
+        if (query.isNotEmpty) {
+          _setQuery(query);
+        } else {
+          _focusSearch();
+        }
+      case 'focus_search':
+        _focusSearch();
+      case 'camera':
+        unawaited(_takePhoto());
+      case 'upload':
+        unawaited(_pickFile());
+      case 'settings':
+        _openSettings();
+      case 'detail':
+        if (assetId != null) {
+          for (final item in state.indexedItems) {
+            if (item.assetId == assetId) {
+              _openDetail(item);
+              return;
+            }
+          }
+        }
+    }
+  }
+
+  void _focusSearch() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
   }
 
   void _onChanged(String value) {
@@ -234,6 +295,7 @@ class _SearchScreenState extends State<SearchScreen> {
               const SizedBox(height: 16),
               SearchField(
                 controller: _controller,
+                focusNode: _focusNode,
                 onChanged: _onChanged,
                 onSubmitted: _onSubmitted,
               ),
