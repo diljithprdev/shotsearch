@@ -17,18 +17,12 @@
         android:paddingStart="5dp"
         android:paddingEnd="12dp">
 
-        <FrameLayout
+        <ImageView
             android:layout_width="36dp"
             android:layout_height="36dp"
-            android:background="@drawable/widget_icon_tile_bg">
-
-            <ImageView
-                android:layout_width="26dp"
-                android:layout_height="26dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/widget_logo_mark" />
-        </FrameLayout>
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/widget_logo" />
 
         <TextView
             android:layout_width="0dp"
